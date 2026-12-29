@@ -1,4 +1,4 @@
-package httpapi
+﻿package httpapi
 
 import (
 	"context"
@@ -67,11 +67,7 @@ func (srv *Server) storeFor(r *http.Request) *store.Store {
 	return st
 }
 
-// tenantExists melaporkan apakah slug tenant terdaftar (tanpa header = default selalu ada).
-func (srv *Server) tenantExists(r *http.Request) bool {
-	if srv.registry == nil {
-		return true
-	}
+
 	slug := srv.tenantSlugOf(r)
 	if slug == "" {
 		return true
