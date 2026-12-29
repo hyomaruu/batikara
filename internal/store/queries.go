@@ -1,4 +1,4 @@
-package store
+﻿package store
 
 import (
 	"database/sql"
@@ -243,16 +243,16 @@ func queryOrders(q dbtx, newestFirst bool) ([]Order, error) {
 		var o Order
 		if err := rows.Scan(&o.ID, &o.Code, &o.Customer, &o.Note, &o.Total, &o.Status,
 			&o.CreatedBy, &o.CreatedAt, &o.UpdatedAt, &o.Version); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return nil, err
 		}
 		out = append(out, o)
 	}
 	if err := rows.Err(); err != nil {
-		rows.Close()
+		_ = rows.Close()
 		return nil, err
 	}
-	rows.Close()
+	_ = rows.Close()
 	for i := range out {
 		items, err := queryOrderItems(q, out[i].ID)
 		if err != nil {

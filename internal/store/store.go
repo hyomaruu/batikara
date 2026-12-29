@@ -1,4 +1,4 @@
-package store
+﻿package store
 
 import (
 	"database/sql"
@@ -133,7 +133,7 @@ func (s *Store) Activities() ([]Activity, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]Activity, 0)
 	for rows.Next() {
 		var a Activity

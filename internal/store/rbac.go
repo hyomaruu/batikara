@@ -1,4 +1,4 @@
-package store
+﻿package store
 
 import (
 	"database/sql"
@@ -100,7 +100,7 @@ func scanRole(q dbtx, name string) (Role, error) {
 	if err != nil {
 		return Role{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	r.Permissions = make([]string, 0)
 	for rows.Next() {
 		var p string
@@ -135,16 +135,16 @@ func (s *Store) Roles() ([]Role, error) {
 	for rows.Next() {
 		var name string
 		if err := rows.Scan(&name); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return nil, err
 		}
 		names = append(names, name)
 	}
 	if err := rows.Err(); err != nil {
-		rows.Close()
+		_ = rows.Close()
 		return nil, err
 	}
-	rows.Close()
+	_ = rows.Close()
 	out := make([]Role, 0, len(names))
 	for _, name := range names {
 		r, err := scanRole(s.db, name)
@@ -262,7 +262,7 @@ func (s *Store) roleSet() (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := map[string]bool{}
 	for rows.Next() {
 		var name string
