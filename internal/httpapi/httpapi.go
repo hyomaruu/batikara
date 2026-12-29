@@ -1,4 +1,4 @@
-﻿package httpapi
+package httpapi
 
 import (
 	"context"
@@ -65,15 +65,6 @@ func (srv *Server) storeFor(r *http.Request) *store.Store {
 	}
 	st, _ := srv.registry.StoreFor(srv.tenantSlugOf(r))
 	return st
-}
-
-
-	slug := srv.tenantSlugOf(r)
-	if slug == "" {
-		return true
-	}
-	_, ok := srv.registry.StoreFor(slug)
-	return ok
 }
 
 // Ready memeriksa kesiapan aplikasi (DB bisa diakses). Dipakai /readyz.
