@@ -1,9 +1,12 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"web-json-login/internal/store"
@@ -11,41 +14,75 @@ import (
 
 // Server adalah handler HTTP aplikasi dengan dependensi ke store.
 type Server struct {
-	store *store.Store
-	root  string // direktori root modul (index.html, static/, data.json)
+	store   *store.Store
+	root    string // direktori root modul (index.html, static/, data.json)
+	logger  *slog.Logger
+	metrics *metrics
 }
 
-func New(s *store.Store, root string) *Server {
-	return &Server{store: s, root: root}
+// Option menyesuaikan Server opsional (digunakan dari main).
+type Option func(*Server)
+
+// WithLogger menetapkan logger terstruktur untuk access log.
+func WithLogger(l *slog.Logger) Option {
+	return func(s *Server) { s.logger = l }
+}
+
+func New(s *store.Store, root string, opts ...Option) *Server {
+	srv := &Server{store: s, root: root, metrics: newMetrics(), logger: slog.Default()}
+	for _, o := range opts {
+		o(srv)
+	}
+	return srv
+}
+
+// Ready memeriksa kesiapan aplikasi (DB bisa diakses). Dipakai /readyz.
+func (srv *Server) Ready(ctx context.Context) error {
+	if srv.store == nil {
+		return context.Canceled
+	}
+	return srv.store.Ping(ctx)
 }
 
 // Handler membangun mux routing aplikasi.
+// Semua rute /api/* dan /healthz|readyz|metrics juga tersedia di bawah /api/v1/*
+// (kecuali halaman index & static) agar klien lama tetap jalan.
 func (srv *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", srv.handleIndex)
-	mux.Handle("/static/", http.StripPrefix("/static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-cache")
-		http.FileServer(http.Dir(filepath.Join(srv.root, "static"))).ServeHTTP(w, r)
-	})))
-	mux.HandleFunc("/api/login", srv.handleLogin)
-	mux.HandleFunc("/api/csrf", srv.handleCSRF)
-	mux.HandleFunc("/api/me", srv.handleMeDispatch)
-	mux.HandleFunc("/api/data", srv.handleData)
-	mux.HandleFunc("/api/logout", srv.handleLogout)
-	mux.HandleFunc("/api/activity", srv.handleActivity)
-	mux.HandleFunc("/api/products", srv.handleProductsDispatch)
-	mux.HandleFunc("/api/products/", srv.handleProductItem)
-	mux.HandleFunc("/api/orders", srv.handleOrdersDispatch)
-	mux.HandleFunc("/api/orders/", srv.handleOrderItem)
-	mux.HandleFunc("/api/reorder", srv.handleReorder)
-	mux.HandleFunc("/api/backup", srv.handleBackup)
-	mux.HandleFunc("/api/restore", srv.handleRestore)
-	mux.HandleFunc("/api/users", srv.handleUsersDispatch)
-	mux.HandleFunc("/api/users/", srv.handleDeleteUser)
-	mux.HandleFunc("/api/roles", srv.handleRolesDispatch)
-	mux.HandleFunc("/api/roles/", srv.handleRoleItem)
-	mux.HandleFunc("/healthz", srv.handleHealthz)
-	return srv.csrfGuard(mux)
+	register := func(prefix string) {
+		mux.HandleFunc(prefix+"/", srv.handleIndex)
+		mux.Handle(prefix+"/static/", http.StripPrefix(prefix+"/static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-cache")
+			http.FileServer(http.Dir(filepath.Join(srv.root, "static"))).ServeHTTP(w, r)
+		})))
+		mux.HandleFunc(prefix+"/api/login", srv.handleLogin)
+		mux.HandleFunc(prefix+"/api/csrf", srv.handleCSRF)
+		mux.HandleFunc(prefix+"/api/me", srv.handleMeDispatch)
+		mux.HandleFunc(prefix+"/api/data", srv.handleData)
+		mux.HandleFunc(prefix+"/api/logout", srv.handleLogout)
+		mux.HandleFunc(prefix+"/api/activity", srv.handleActivity)
+		mux.HandleFunc(prefix+"/api/products", srv.handleProductsDispatch)
+		mux.HandleFunc(prefix+"/api/products/", srv.handleProductItem)
+		mux.HandleFunc(prefix+"/api/orders", srv.handleOrdersDispatch)
+		mux.HandleFunc(prefix+"/api/orders/", srv.handleOrderItem)
+		mux.HandleFunc(prefix+"/api/reorder", srv.handleReorder)
+		mux.HandleFunc(prefix+"/api/backup", srv.handleBackup)
+		mux.HandleFunc(prefix+"/api/restore", srv.handleRestore)
+		mux.HandleFunc(prefix+"/api/users", srv.handleUsersDispatch)
+		mux.HandleFunc(prefix+"/api/users/", srv.handleDeleteUser)
+		mux.HandleFunc(prefix+"/api/roles", srv.handleRolesDispatch)
+		mux.HandleFunc(prefix+"/api/roles/", srv.handleRoleItem)
+		mux.HandleFunc(prefix+"/api/jobs", srv.handleJobsDispatch)
+		mux.HandleFunc(prefix+"/healthz", srv.handleHealthz)
+		mux.HandleFunc(prefix+"/readyz", srv.handleReadyz)
+		mux.HandleFunc(prefix+"/metrics", srv.handleMetrics)
+	}
+	register("")
+	register("/api/v1")
+	// Rute akar "/" di luar prefix: handleIndex terdaftar dua kali ("" dan "/api/v1"),
+	// keduanya menunjuk fungsi yang sama; mux Go 1.22+ menangani konflik dengan
+	// memprioritaskan pola yang lebih spesifik.
+	return srv.requestLogger(srv.csrfGuard(mux))
 }
 
 // csrfGuard mewajibkan header X-CSRF-Token yang cocok dengan sesi untuk semua
@@ -58,7 +95,7 @@ func (srv *Server) csrfGuard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if r.URL.Path == "/api/login" {
+		if r.URL.Path == "/api/login" || strings.HasPrefix(r.URL.Path, "/api/v1/api/login") {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -157,10 +194,25 @@ func (srv *Server) requirePermission(w http.ResponseWriter, r *http.Request, per
 	return u, true
 }
 
-// handleHealthz adalah probe liveness tanpa autentikasi.
+// handleHealthz adalah probe liveness tanpa autentikasi (proses hidup).
 func (srv *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method tidak diizinkan"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// handleReadyz adalah probe kesiapan: 200 hanya bila database bisa diakses.
+func (srv *Server) handleReadyz(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method tidak diizinkan"})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := srv.Ready(ctx); err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "database tidak siap"})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})

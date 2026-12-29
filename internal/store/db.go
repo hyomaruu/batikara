@@ -165,6 +165,22 @@ CREATE TABLE login_attempts (
   locked_until TEXT NOT NULL DEFAULT ''
 );
 `},
+	{4, "jobs_queue", `
+CREATE TABLE jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  type TEXT NOT NULL CHECK (type IN ('report.daily','stock.low','report.recap')),
+  payload TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','running','done','failed')),
+  attempts INTEGER NOT NULL DEFAULT 0,
+  max_attempts INTEGER NOT NULL DEFAULT 3,
+  last_error TEXT NOT NULL DEFAULT '',
+  result TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX idx_jobs_status_created ON jobs(status, created_at);
+`},
 }
 
 func openDB(dbPath string) (*sql.DB, error) {

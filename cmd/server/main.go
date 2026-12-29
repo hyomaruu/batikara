@@ -1,22 +1,30 @@
 package main
 
 import (
-	"log"
+	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"sync"
+	"syscall"
 	"time"
 
+	"web-json-login/internal/config"
 	"web-json-login/internal/httpapi"
+	"web-json-login/internal/logging"
 	"web-json-login/internal/store"
+	"web-json-login/internal/worker"
 )
 
-// rootDir menemukan direktori root modul (tempat data.json berada)
+// rootDir menemukan direktori root modul (tempat index.html/static berada)
 // dengan menelusuri cwd dan maksimal dua level induknya,
 // sehingga server bisa dijalankan dari root modul maupun cmd/server.
 func rootDir() string {
 	for _, cand := range []string{".", "..", filepath.Join("..", "..")} {
-		if _, err := os.Stat(filepath.Join(cand, "data.json")); err == nil {
+		if _, err := os.Stat(filepath.Join(cand, "index.html")); err == nil {
 			abs, err := filepath.Abs(cand)
 			if err == nil {
 				return abs
@@ -28,25 +36,112 @@ func rootDir() string {
 }
 
 func main() {
-	root := rootDir()
-	st, err := store.New(filepath.Join(root, "data.json"))
-	if err != nil {
-		log.Fatalf("gagal memuat data: %v", err)
+	// Mode healthcheck untuk Docker HEALTHCHECK (distroless tanpa shell/curl):
+	// GET http://localhost:$APP_PORT/healthz dan keluar 0 bila 200.
+	for _, a := range os.Args[1:] {
+		if a == "-healthcheck" {
+			os.Exit(healthcheck())
+		}
 	}
-	srv := httpapi.New(st, root)
+	if err := run(); err != nil {
+		slog.Error("fatal", slog.Any("error", err))
+		os.Exit(1)
+	}
+}
 
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+// healthcheck memanggil /healthz lokal; mengembalikan 0 bila sehat.
+func healthcheck() int {
+	cfg, err := config.Load()
+	if err != nil {
+		return 1
 	}
+	client := &http.Client{Timeout: 2 * time.Second}
+	resp, err := client.Get("http://127.0.0.1" + cfg.Addr() + "/healthz")
+	if err != nil {
+		return 1
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
+}
+
+func run() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	logger := logging.Wrap(logging.New(cfg.LogLevel))
+
+	root := cfg.RootDir
+	if root == "" {
+		root = rootDir()
+	}
+	dataDir := cfg.DataDir
+	if dataDir == "." && cfg.RootDir == "" {
+		// Kompatibilitas: tanpa APP_DATA_DIR, data berada di root modul.
+		dataDir = root
+	}
+	st, err := store.New(filepath.Join(dataDir, "data.json"))
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+
+	srv := httpapi.New(st, root, httpapi.WithLogger(logger))
 	httpSrv := &http.Server{
-		Addr:              ":" + port,
+		Addr:              cfg.Addr(),
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
+		ReadTimeout:       cfg.ReadTimeout,
+		WriteTimeout:      cfg.WriteTimeout,
+		IdleTimeout:       cfg.IdleTimeout,
 	}
-	log.Printf("server jalan di http://localhost:%s (tekan Ctrl+C untuk berhenti)", port)
-	log.Fatal(httpSrv.ListenAndServe())
+
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+
+	// Worker async (DB queue) berjalan di goroutine sendiri dengan context yang sama.
+	var wg sync.WaitGroup
+	if cfg.WorkerCount > 0 {
+		for i := 0; i < cfg.WorkerCount; i++ {
+			wg.Add(1)
+			go func(n int) {
+				defer wg.Done()
+				logger.Info("worker dimulai", slog.Int("worker", n))
+				worker.New(st, logger, cfg.WorkerPoll).Run(ctx)
+			}(i)
+		}
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		logger.Info("server jalan", slog.String("addr", cfg.Addr()), slog.String("data_dir", dataDir))
+		errCh <- httpSrv.ListenAndServe()
+	}()
+
+	select {
+	case err := <-errCh:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			cancel()
+			wg.Wait()
+			return err
+		}
+		cancel()
+		wg.Wait()
+		return nil
+	case <-ctx.Done():
+		// Graceful shutdown: beri waktu request berjalan selesai.
+		logger.Info("shutdown dimulai")
+		shCtx, shutCancel := context.WithTimeout(context.Background(), cfg.ShutdownWait)
+		defer shutCancel()
+		if err := httpSrv.Shutdown(shCtx); err != nil {
+			logger.Error("shutdown HTTP gagal", slog.Any("error", err))
+			return err
+		}
+		wg.Wait()
+		logger.Info("shutdown selesai")
+		return nil
+	}
 }

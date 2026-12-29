@@ -1,0 +1,8 @@
+﻿.git
+.github
+data.db
+data.db-shm
+data.db-wal
+data.json.pre-restore.bak
+server.exe
+*.exe

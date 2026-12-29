@@ -14,3 +14,7 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# Folder lokal non-proyek (tidak terkait aplikasi)
+skills/
+.opencode/
