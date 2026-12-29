@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Go & JS check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: gofmt check
+        run: |
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then
+            echo "File belum gofmt:"
+            echo "$files"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test -count=1 ./...
+
+      - name: go build
+        run: go build -o /tmp/server ./cmd/server
+
+      - name: JS syntax check
+        run: |
+          mkdir -p /tmp/jscheck
+          for f in static/js/*.js; do
+            base=$(basename "$f" .js)
+            cp "$f" "/tmp/jscheck/$base.mjs"
+            node --check "/tmp/jscheck/$base.mjs"
+          done
+          echo "Semua JS valid"
