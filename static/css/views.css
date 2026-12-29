@@ -1,0 +1,140 @@
+/* ===== View-specific composition & responsive details ===== */
+
+/* ---------- Overview ---------- */
+#view-overview .overview-head { margin-bottom: 2px; }
+.panel-low .panel-head, .panel-top .panel-head { margin-bottom: 10px; }
+.panel-movements .movement-list { margin-top: 2px; }
+
+/* ---------- Products ---------- */
+#view-products .table-card table { min-width: 960px; }
+body.role-user #view-products .table-card table { min-width: 800px; }
+#productGrid:empty { display: none; }
+#view-products .filter-card .field label { font-size: 11px; }
+.toolbar .field.grow { flex: 2 1 260px; }
+
+/* ---------- Users ---------- */
+#view-users .table-card table { min-width: 540px; }
+.user-actions { display: inline-flex; align-items: center; gap: 2px; }
+.role-note { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- Activity ---------- */
+#view-activity .table-card table { min-width: 660px; }
+#view-activity .head-actions .field select { min-width: 160px; height: 38px; }
+.activity-kind { text-transform: capitalize; }
+
+/* ---------- Settings ---------- */
+#view-settings .panel { min-height: 100%; }
+#setRole { justify-self: end; }
+
+/* ---------- Dialogs ---------- */
+#restockDialog, #deleteDialog, #bulkPriceDialog, #bulkCategoryDialog, #importDialog { width: min(100% - 28px, 470px); }
+#importDialog { width: min(100% - 28px, 560px); }
+#importDialog .dialog-head .sub code { overflow-wrap: anywhere; }
+#lowDialog .low-list { margin-top: 2px; }
+#lowDialog .low-item { padding: 10px 0; }
+#shortcutsDialog { width: min(100% - 28px, 430px); }
+#reorderDialog .reorder-summary { font-size: 12.5px; color: var(--ink-3); margin-bottom: 10px; }
+#reorderDialog .table-scroll table { min-width: 560px; }
+#reorderDialog .table-scroll { margin-bottom: 4px; }
+.check-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); padding-bottom: 9px; cursor: pointer; }
+.check-inline input { accent-color: var(--accent-solid); }
+.price-field { width: 112px; }
+.price-field input { height: 38px; }
+.kpi-link { display: inline-block; margin-top: 6px; font-size: 11.5px; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1120px) {
+  .movement-list { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 900px) {
+  .filter-card { padding: 12px; }
+  .toolbar .field.grow { flex-basis: 100%; }
+  .toolbar-end { margin-left: 0; width: 100%; justify-content: space-between; }
+  .toolbar .field select { min-width: 0; }
+  .toolbar > .field:not(.grow) { flex: 1 1 130px; }
+}
+
+@media (max-width: 760px) {
+  .health-wrap { gap: 16px; }
+  .health-chart { width: 96px; height: 96px; }
+  .health-chart::after { inset: 19px; }
+  .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .alert-banner { align-items: flex-start; flex-wrap: wrap; }
+  .alert-banner .btn { margin-left: 30px; }
+  .detail-hero { gap: 12px; }
+  .swatch.xl { width: 76px; height: 90px; }
+  .theme-options { grid-template-columns: 1fr; }
+  .theme-option { display: grid; grid-template-columns: 64px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; }
+  .theme-preview { grid-row: 1 / 3; height: 42px; margin: 0; }
+  .theme-option strong { margin-top: 0; align-self: end; }
+  .theme-option small { align-self: start; }
+}
+
+@media (max-width: 620px) {
+  .table-foot { align-items: flex-start; }
+  .pagination { width: 100%; justify-content: space-between; }
+  .page-info { flex: 1 1 100%; order: -1; }
+  .page-size-label { margin-left: 0; }
+  .toolbar > .field:not(.grow) { flex: 1 1 100%; }
+  .toolbar-end { margin-top: 2px; }
+  .mini-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .mini-stat { padding: 10px 11px; }
+  .mini-stat strong { font-size: 21px; }
+  .kpi-card { padding: 13px 13px 14px; }
+  .kpi-ico { width: 27px; height: 27px; }
+  .kpi-sub { font-size: 11.5px; }
+  .panel { padding: 15px 14px; }
+  .dialog-body { padding: 18px 16px; gap: 12px; }
+  .dialog-actions { justify-content: stretch; }
+  .dialog-actions .btn { flex: 1 1 auto; }
+  .mv-item { gap: 8px; }
+  .mv-meta { max-width: 42vw; }
+  .detail-desc { font-size: 12.5px; }
+  .palette-dialog[open] { margin-top: 7vh; }
+  .palette-foot { gap: 7px 10px; }
+  .palette-foot span:nth-child(2) { display: none; }
+  .bulk-bar { align-items: flex-start; flex-direction: column; }
+  .bulk-actions { width: 100%; }
+  .bulk-actions .btn { flex: 1 1 auto; }
+  .toasts { right: 12px; bottom: 12px; left: 12px; align-items: stretch; max-width: none; }
+  .toast { max-width: none; }
+  .activity-detail { max-width: 52vw; }
+}
+
+@media (max-width: 420px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+  .kpi-value { font-size: 30px; }
+  .status-tabs { gap: 1px; }
+  .status-tab { padding: 6px 8px; font-size: 12px; }
+  .alert-banner .btn { margin-left: 0; width: 100%; }
+}
+
+/* ---------- Print ---------- */
+@media print {
+  :root { --bg: #fff; --surface: #fff; --surface-2: #fff; --ink: #000; --ink-2: #222; --ink-3: #555; --line: #bbb; --line-strong: #999; }
+  html, body { background: #fff !important; }
+  body { font-size: 10.5pt; overflow: visible; }
+  .sidebar, .topbar, .nav-scrim, .filter-card, .table-foot, .head-actions, .bulk-bar,
+  .toasts, dialog, .skip-link, #view-products .page-head .page-sub, .row-actions,
+  th.admin-only, td.admin-only, .check-col { display: none !important; }
+  .app-shell:not(.hidden) { display: block !important; }
+  .main { padding: 0; max-width: none; }
+  .view.hidden { display: none !important; }
+  #view-products { display: block !important; }
+  #view-products .page-head { margin-bottom: 12px; }
+  #view-products .page-head h1 { font-size: 22pt; }
+  .table-card { border: 0; box-shadow: none; }
+  .table-scroll { overflow: visible; }
+  #view-products .table-card table, body.role-user #view-products .table-card table { min-width: 0; width: 100%; }
+  thead th { background: #fff !important; border-bottom: 1.5px solid #000; color: #000; padding: 6px 7px; }
+  tbody td { padding: 6px 7px; border-bottom: 1px solid #ccc; font-size: 9.5pt; }
+  .prod-name-btn { max-width: 230px; font-size: 9.5pt; }
+  .swatch { box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .status-badge { border: 1px solid #777; color: #000 !important; background: #fff !important; }
+  .status-badge.status-low, .status-badge.status-out { font-weight: 700; }
+  .sort-arrow { display: none; }
+  #productTableCard, #productTableCard.hidden { display: block !important; }
+  #productGrid { display: none !important; }
+  a[href]::after { content: none !important; }
+}

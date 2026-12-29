@@ -1,0 +1,86 @@
+/* ===== Orders view & dialogs ===== */
+
+.tag.tag-danger {
+  color: var(--danger, #b42318);
+  background: color-mix(in srgb, var(--danger, #b42318) 10%, transparent);
+  border-color: color-mix(in srgb, var(--danger, #b42318) 28%, transparent);
+}
+
+.mini-stats.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.order-items-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0 10px;
+}
+
+.order-items-head h3 {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.order-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.order-item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 110px 36px;
+  align-items: end;
+  gap: 8px;
+  padding: 10px;
+  background: var(--surface-2, var(--surface));
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.order-item-row .field {
+  margin-bottom: 0;
+}
+
+.order-item-subtotal {
+  font-size: 13px;
+  font-weight: 650;
+  text-align: right;
+  padding-bottom: 8px;
+  white-space: nowrap;
+}
+
+.order-item-remove {
+  margin-bottom: 2px;
+}
+
+.order-total-preview {
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.order-detail-table {
+  margin-top: 14px;
+}
+
+.order-detail-total {
+  margin-top: 10px;
+  font-size: 15px;
+  text-align: right;
+}
+
+@media (max-width: 560px) {
+  .order-item-row {
+    grid-template-columns: minmax(0, 1fr) 72px 36px;
+  }
+  .order-item-subtotal {
+    display: none;
+  }
+  .mini-stats.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,49 @@
+/* ===== Motion ===== */
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes viewIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes dialogIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes toastOut {
+  to { opacity: 0; transform: translateY(6px); }
+}
+@keyframes rowFlash {
+  0% { background: var(--accent-soft); }
+  100% { background: transparent; }
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.view.view-enter { animation: viewIn 260ms var(--ease) both; }
+dialog[open] { animation: dialogIn 190ms var(--ease) both; }
+dialog[open]::backdrop { animation: fadeIn 180ms linear both; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.toast { animation: toastIn 220ms var(--ease) both; }
+.toast.is-leaving { animation: toastOut 160ms ease-in both; }
+tr.row-flash { animation: rowFlash 1200ms var(--ease); }
+
+.progress-fill, .bar-fill { transition: width 480ms var(--ease); }
+.bar-fill { animation: growBar 520ms var(--ease) both; transform-origin: left; }
+@keyframes growBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .btn.is-loading::after { animation: spin 1.4s linear infinite !important; }
+  .p-card:hover, .demo-account:hover { transform: none; }
+}

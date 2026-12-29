@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Katalog Batik — Ruang Kerja Inventaris</title>
+<meta name="description" content="Ruang kerja admin untuk katalog, stok, dan riwayat produk batik Nusantara.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23a6192e'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='3'%3E%3Cellipse cx='32' cy='20' rx='11' ry='14'/%3E%3Cellipse cx='32' cy='44' rx='11' ry='14'/%3E%3Cellipse cx='20' cy='32' rx='14' ry='11'/%3E%3Cellipse cx='44' cy='32' rx='14' ry='11'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='4' fill='%23ffffff'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('kb-theme');var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';}catch(e){document.documentElement.dataset.theme='light';}</script>
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/css/layout.css">
+<link rel="stylesheet" href="/static/css/components.css">
+<link rel="stylesheet" href="/static/css/views.css">
+<link rel="stylesheet" href="/static/css/orders.css">
+<link rel="stylesheet" href="/static/css/motion.css">
+</head>
+<body>
+<a class="skip-link" href="#mainContent">Lewati ke konten utama</a>
+
+<!-- ===== LOGIN ===== -->
+<section id="loginView" class="login-screen">
+  <div class="login-art">
+    <div class="login-art-inner">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.7"><ellipse cx="12" cy="7.2" rx="3.6" ry="4.8"/><ellipse cx="12" cy="16.8" rx="3.6" ry="4.8"/><ellipse cx="7.2" cy="12" rx="4.8" ry="3.6"/><ellipse cx="16.8" cy="12" rx="4.8" ry="3.6"/><circle cx="12" cy="12" r="1.4" fill="#ffffff" stroke="none"/></svg>
+        </span>
+        <span class="brand-name">Katalog Batik</span>
+      </div>
+      <div class="login-art-copy">
+        <p class="eyebrow eyebrow-hero">Ruang kerja inventaris</p>
+        <h1>Kelola wastra,<br><span>jaga stok.</span></h1>
+        <p>Satu meja kerja untuk katalog, stok, harga, dan riwayat pergerakan produk batik Nusantara.</p>
+      </div>
+      <ul class="login-features">
+        <li><span class="lf-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg></span><div><strong>Katalog &amp; stok terpadu</strong><span>Filter status, kategori, dan motif dalam satu tabel.</span></div></li>
+        <li><span class="lf-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></span><div><strong>Riwayat mutasi stok</strong><span>Setiap restok dan penyesuaian tercatat dengan catatan.</span></div></li>
+        <li><span class="lf-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M8 16v-5M12 16V8M16 16v-3"/></svg></span><div><strong>Keputusan dari data</strong><span>Nilai stok, margin potensial, dan prioritas restok sekilas.</span></div></li>
+      </ul>
+      <div class="login-swatches" aria-hidden="true"><span class="ls ls-a"></span><span class="ls ls-b"></span><span class="ls ls-c"></span><span class="ls ls-d"></span></div>
+    </div>
+  </div>
+  <div class="login-panel">
+    <div class="login-card">
+      <p class="eyebrow">Masuk ke ruang kerja</p>
+      <h2>Selamat datang kembali</h2>
+      <p class="sub">Gunakan akun demo di bawah untuk mencoba peran admin atau pengguna.</p>
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" autocomplete="username" placeholder="mis. admin" required>
+        </div>
+        <div class="field">
+          <div class="label-row"><label for="password">Password</label><button type="button" id="togglePassword" class="text-btn" aria-controls="password" aria-pressed="false">Tampilkan</button></div>
+          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+        </div>
+        <div id="loginError" class="alert" role="alert"></div>
+        <button id="loginSubmit" class="btn btn-primary btn-block btn-lg" type="submit"><span class="btn-label">Masuk</span></button>
+      </form>
+      <div class="demo-box">
+        <p>Akun demo — klik untuk mengisi</p>
+        <button type="button" class="demo-account" data-demo-user="admin" data-demo-pass="admin123"><span><strong>Administrator</strong><code>admin / admin123</code></span><span class="tag">admin</span></button>
+        <button type="button" class="demo-account" data-demo-user="user" data-demo-pass="user123"><span><strong>Pengguna Demo</strong><code>user / user123</code></span><span class="tag">user</span></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== APP ===== -->
+<section id="dashView" class="app-shell hidden">
+  <aside id="sidebar" class="sidebar" aria-label="Navigasi utama">
+    <div class="sidebar-head">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.7"><ellipse cx="12" cy="7.2" rx="3.6" ry="4.8"/><ellipse cx="12" cy="16.8" rx="3.6" ry="4.8"/><ellipse cx="7.2" cy="12" rx="4.8" ry="3.6"/><ellipse cx="16.8" cy="12" rx="4.8" ry="3.6"/><circle cx="12" cy="12" r="1.4" fill="#ffffff" stroke="none"/></svg></span>
+        <span class="brand-name">Katalog Batik</span>
+      </div>
+      <button id="sidebarClose" class="icon-btn sidebar-close" type="button" aria-label="Tutup navigasi"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<button id="sidebarCollapse" class="icon-btn sidebar-collapse" type="button" aria-label="Ciutkan navigasi" title="Ciutkan navigasi" aria-controls="sidebar" aria-expanded="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+    </div>
+    <p class="side-label">Ruang kerja</p>
+    <nav class="side-nav">
+      <button class="nav-item active" data-view="overview" type="button" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg><span>Ringkasan</span></button>
+      <button class="nav-item" data-view="products" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg><span>Produk</span><span class="nav-count" id="navProductCount">0</span><span class="nav-alert hidden" id="navLowCount">0</span></button>
+      <button class="nav-item" data-view="orders" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h15l-1.5 10h-12z"/><path d="M6 7L5.5 3H2"/><circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></svg><span>Pesanan</span><span class="nav-count" id="navOrderCount">0</span></button>
+      <button class="nav-item admin-only" data-view="users" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.5 15.3c2 .8 3.5 2.3 3.5 4.7"/></svg><span>Pengguna</span></button>
+      <button class="nav-item" data-view="activity" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 5 12L17 12h4"/></svg><span>Aktivitas</span></button>
+      <button class="nav-item" data-view="settings" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h10M18 8h2M4 16h4M12 16h8"/><circle cx="16" cy="8" r="2.2"/><circle cx="10" cy="16" r="2.2"/></svg><span>Pengaturan</span></button>
+    </nav>
+    <div class="side-health">
+      <div class="side-health-top"><span>Kesehatan stok</span><strong id="sideStockPct">—</strong></div>
+      <div class="progress" aria-hidden="true"><span id="sideStockFill" class="progress-fill"></span></div>
+      <p id="sideStockLabel">Memuat data…</p>
+    </div>
+    <div class="sidebar-foot">
+      <div class="user-chip">
+        <span id="avatar" class="avatar" aria-hidden="true">–</span>
+        <span class="user-lines"><span class="name" id="userName"></span><span class="role" id="userRole"></span></span>
+      </div>
+      <button id="logoutBtn" class="icon-btn" type="button" aria-label="Keluar dari akun" title="Keluar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg></button>
+    </div>
+  </aside>
+  <div id="navScrim" class="nav-scrim" aria-hidden="true"></div>
+
+  <div class="app-frame">
+    <header class="topbar">
+      <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-label="Buka navigasi" aria-controls="sidebar" aria-expanded="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div class="topbar-title"><span id="pageEyebrow">Ruang kerja</span><strong id="pageTitle">Ringkasan</strong></div>
+      <div class="topbar-actions">
+        <button id="paletteBtn" class="search-trigger" type="button" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="search-trigger-text">Cari produk atau aksi…</span><kbd class="kbd">Ctrl K</kbd></button>
+        <button id="bellBtn" class="icon-btn" type="button" aria-label="Notifikasi stok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="bellBadge" class="bell-badge hidden">0</span></button>
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Ganti tema" aria-pressed="false"><svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg><svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+        <button id="shortcutsBtn" class="icon-btn icon-btn-text" type="button" aria-label="Pintasan keyboard" title="Pintasan keyboard">?</button>
+      </div>
+    </header>
+
+    <main class="main" id="mainContent" tabindex="-1">
+
+      <!-- ===== RINGKASAN ===== -->
+      <section id="view-overview" class="view">
+        <div class="overview-head">
+          <div>
+            <p class="eyebrow" id="greetingEyebrow">Ringkasan katalog</p>
+            <h1>Halo, <span id="heroName">Admin</span>.</h1>
+            <p class="page-sub">Pantau nilai stok, margin potensial, dan produk yang perlu segera direstok.</p>
+          </div>
+          <div class="head-actions">
+            <button id="quickExportBtn" class="btn btn-outline" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>Ekspor CSV</button>
+            <button id="quickAddBtn" class="btn btn-primary admin-only" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Tambah produk</button>
+          </div>
+        </div>
+
+        <div id="stockAlert" class="alert-banner hidden" role="status">
+          <span class="alert-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19L12 3z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+          <div class="alert-copy"><strong id="stockAlertTitle"></strong><p id="stockAlertText"></p></div>
+          <button id="viewLowBtn" class="btn btn-sm" type="button">Lihat daftar restok</button>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <div class="kpi-top"><span class="kpi-label">Total produk</span><span class="kpi-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/></svg></span></div>
+            <p class="kpi-value" id="kpiTotal">–</p><p class="kpi-sub" id="kpiTotalSub">Memuat…</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-top"><span class="kpi-label">Nilai stok</span><span class="kpi-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></span></div>
+            <p class="kpi-value" id="kpiValue">–</p><p class="kpi-sub" id="kpiValueSub">Memuat…</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-top"><span class="kpi-label">Margin potensial</span><span class="kpi-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span></div>
+            <p class="kpi-value" id="kpiMargin">–</p><p class="kpi-sub" id="kpiMarginSub">Memuat…</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-top"><span class="kpi-label">Perlu restok</span><span class="kpi-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19L12 3z"/><path d="M12 9v4M12 17h.01"/></svg></span></div>
+            <p class="kpi-value" id="kpiRestock">–</p><p class="kpi-sub" id="kpiRestockSub">Memuat…</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-top"><span class="kpi-label">Estimasi restok</span><span class="kpi-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg></span></div>
+            <p class="kpi-value" id="kpiRestockCost">–</p><p class="kpi-sub" id="kpiRestockCostSub">Memuat…</p>
+            <button class="text-btn kpi-link" id="openReorderBtn" type="button">Lihat rencana pembelian</button>
+          </article>
+        </div>
+
+        <div class="overview-grid">
+          <article class="panel panel-cat">
+            <div class="panel-head"><div><h2>Nilai stok per kategori</h2><p class="panel-sub">Harga jual × stok tersedia saat ini.</p></div></div>
+            <div id="catChart" class="bar-list"></div>
+          </article>
+          <article class="panel panel-health">
+            <div class="panel-head"><div><h2>Kesehatan stok</h2><p class="panel-sub">Status berdasarkan stok minimum.</p></div></div>
+            <div class="health-wrap"><div id="stockHealthChart" class="health-chart"></div><div id="stockHealthLegend" class="health-legend"></div></div>
+          </article>
+          <article class="panel panel-low">
+            <div class="panel-head"><div><h2>Prioritas restok</h2><p class="panel-sub">Stok paling dekat dengan batas minimum.</p></div><button class="text-btn" type="button" data-goto-view="products">Lihat semua</button></div>
+            <ul id="lowStockList" class="low-list"></ul>
+          </article>
+          <article class="panel panel-top">
+            <div class="panel-head"><div><h2>Produk bernilai tertinggi</h2><p class="panel-sub">Kontribusi nilai stok terbesar.</p></div></div>
+            <ol id="topProductsList" class="top-list"></ol>
+          </article>
+          <article class="panel panel-movements">
+            <div class="panel-head"><div><h2>Pergerakan stok terbaru</h2><p class="panel-sub">Restok, penjualan, dan koreksi terakhir.</p></div></div>
+            <ul id="recentMovements" class="movement-list"></ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- ===== PRODUK ===== -->
+      <section id="view-products" class="view hidden">
+        <div class="page-head">
+          <div><p class="eyebrow">Inventaris</p><h1>Produk</h1><p class="page-sub" id="productPageSub">Kelola katalog, harga, stok, dan pemasok produk batik.</p></div>
+          <div class="head-actions">
+            <button id="importBtn" class="btn btn-outline admin-only" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9M7 14l5-5 5 5"/><path d="M4 5h16"/></svg>Impor</button>
+            <button id="exportBtn" class="btn btn-outline" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>Ekspor</button>
+            <button id="addProductBtn" class="btn btn-primary admin-only" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Tambah produk</button>
+          </div>
+        </div>
+
+        <div class="filter-card">
+          <div class="status-tabs" role="group" aria-label="Filter status stok">
+            <button class="status-tab active" type="button" data-status="" aria-pressed="true">Semua <span class="tab-count" id="count-all">0</span></button>
+            <button class="status-tab" type="button" data-status="ok" aria-pressed="false"><span class="status-dot status-ok"></span>Tersedia <span class="tab-count" id="count-ok">0</span></button>
+            <button class="status-tab" type="button" data-status="low" aria-pressed="false"><span class="status-dot status-low"></span>Menipis <span class="tab-count" id="count-low">0</span></button>
+            <button class="status-tab" type="button" data-status="out" aria-pressed="false"><span class="status-dot status-out"></span>Habis <span class="tab-count" id="count-out">0</span></button>
+          </div>
+          <div class="toolbar">
+            <div class="field grow"><label class="sr-only" for="filterSearch">Cari produk</label><div class="input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="filterSearch" type="search" placeholder="Cari nama, SKU, motif, atau supplier…" autocomplete="off"></div></div>
+            <div class="field"><label for="filterCat">Kategori</label><select id="filterCat"><option value="">Semua kategori</option></select></div>
+            <div class="field"><label for="filterMotif">Motif</label><select id="filterMotif"><option value="">Semua motif</option></select></div>
+            <div class="field price-field"><label for="filterPriceMin">Harga min</label><input id="filterPriceMin" type="number" min="0" step="1000" inputmode="numeric" placeholder="0" autocomplete="off"></div>
+            <div class="field price-field"><label for="filterPriceMax">Harga maks</label><input id="filterPriceMax" type="number" min="0" step="1000" inputmode="numeric" placeholder="Tak terbatas" autocomplete="off"></div>
+            <div class="toolbar-end">
+              <div class="seg-control" role="group" aria-label="Mode tampilan">
+                <button id="viewTableBtn" class="seg-btn active" type="button" aria-pressed="true" title="Tampilan tabel" aria-label="Tampilan tabel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Tabel</span></button>
+                <button id="viewGridBtn" class="seg-btn" type="button" aria-pressed="false" title="Tampilan kartu" aria-label="Tampilan kartu"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Kartu</span></button>
+              </div>
+              <button id="printBtn" class="icon-btn" type="button" aria-label="Cetak daftar produk" title="Cetak"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg></button>
+            </div>
+          </div>
+        </div>
+
+        <div id="bulkBar" class="bulk-bar hidden admin-only" role="region" aria-label="Aksi massal">
+          <span id="bulkCount" class="bulk-count"></span>
+          <div class="bulk-actions">
+            <button id="bulkPriceBtn" class="btn btn-sm" type="button">Ubah harga</button>
+            <button id="bulkCategoryBtn" class="btn btn-sm" type="button">Ubah kategori</button>
+            <button id="bulkExportBtn" class="btn btn-sm" type="button">Ekspor</button>
+            <button id="bulkDeleteBtn" class="btn btn-sm btn-danger-ghost" type="button">Hapus</button>
+            <button id="bulkClearBtn" class="text-btn" type="button">Batalkan</button>
+          </div>
+        </div>
+
+        <div id="productTableCard" class="table-card">
+          <div class="table-scroll">
+            <table>
+              <thead><tr>
+                <th class="admin-only check-col"><input type="checkbox" id="checkAll" aria-label="Pilih semua produk di halaman ini"></th>
+                <th data-sort-key="name" aria-sort="none"><button type="button" class="sort-btn" data-sort="name">Produk <span class="sort-arrow" aria-hidden="true"></span></button></th>
+                <th data-sort-key="category" aria-sort="none"><button type="button" class="sort-btn" data-sort="category">Kategori <span class="sort-arrow" aria-hidden="true"></span></button></th>
+                <th data-sort-key="motif" aria-sort="none"><button type="button" class="sort-btn" data-sort="motif">Motif <span class="sort-arrow" aria-hidden="true"></span></button></th>
+                <th data-sort-key="price" aria-sort="none" class="num"><button type="button" class="sort-btn" data-sort="price">Harga <span class="sort-arrow" aria-hidden="true"></span></button></th>
+                <th data-sort-key="stock" aria-sort="none" class="num"><button type="button" class="sort-btn" data-sort="stock">Stok <span class="sort-arrow" aria-hidden="true"></span></button></th>
+                <th data-sort-key="value" aria-sort="none" class="num"><button type="button" class="sort-btn" data-sort="value">Nilai <span class="sort-arrow" aria-hidden="true"></span></button></th>
+                <th data-sort-key="updated_at" aria-sort="none"><button type="button" class="sort-btn" data-sort="updated_at">Diperbarui <span class="sort-arrow" aria-hidden="true"></span></button></th>
+                <th class="num admin-only">Aksi</th>
+              </tr></thead>
+              <tbody id="productBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="productGrid" class="product-grid hidden"></div>
+
+        <div class="table-foot">
+          <p id="rowCount" class="count" aria-live="polite"></p>
+          <div class="pagination">
+            <span id="pageInfo" class="page-info" aria-live="polite"></span>
+            <label for="pageSize" class="page-size-label">Per halaman</label>
+            <select id="pageSize"><option value="5">5</option><option value="10" selected>10</option><option value="25">25</option></select>
+            <div class="page-btns">
+              <button id="pagePrev" class="icon-btn" type="button" aria-label="Halaman sebelumnya"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <button id="pageNext" class="icon-btn" type="button" aria-label="Halaman berikutnya"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PESANAN ===== -->
+      <section id="view-orders" class="view hidden">
+        <div class="page-head">
+          <div><p class="eyebrow">Penjualan</p><h1>Pesanan</h1><p class="page-sub">Pesanan pelanggan: stok dipotong otomatis saat dibuat, dan kembali saat dibatalkan.</p></div>
+          <div class="head-actions">
+            <button id="exportOrdersBtn" class="btn btn-outline" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>Ekspor CSV</button>
+            <button id="refreshOrdersBtn" class="btn btn-outline" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Muat ulang</button>
+            <button id="newOrderBtn" class="btn btn-primary" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Pesanan baru</button>
+          </div>
+        </div>
+        <div class="mini-stats four">
+          <article class="mini-stat"><span>Total pesanan</span><strong id="orderTotal">–</strong></article>
+          <article class="mini-stat"><span>Menunggu bayar</span><strong id="orderPending">–</strong></article>
+          <article class="mini-stat"><span>Lunas</span><strong id="orderPaid">–</strong></article>
+          <article class="mini-stat"><span>Dibatalkan</span><strong id="orderCancelled">–</strong></article>
+        </div>
+        <div class="filter-card">
+          <div class="toolbar">
+            <div class="field grow"><label class="sr-only" for="orderSearch">Cari pesanan</label><div class="input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="orderSearch" type="search" placeholder="Cari kode, pelanggan, atau produk…" autocomplete="off"></div></div>
+            <div class="field"><label for="orderStatusFilter">Status</label><select id="orderStatusFilter"><option value="">Semua status</option><option value="pending">Menunggu bayar</option><option value="paid">Lunas</option><option value="cancelled">Dibatalkan</option></select></div>
+            <div class="field"><label for="orderSort">Urutkan</label><select id="orderSort"><option value="newest">Terbaru</option><option value="oldest">Terlama</option><option value="total-desc">Total terbesar</option><option value="total-asc">Total terkecil</option><option value="customer">Pelanggan A–Z</option></select></div>
+            <label class="check-inline"><input id="orderHideCancelled" type="checkbox"> Sembunyikan dibatalkan</label>
+          </div>
+        </div>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table><thead><tr><th>Kode</th><th>Pelanggan</th><th>Item</th><th class="num">Total</th><th>Status</th><th>Tanggal</th><th class="num">Aksi</th></tr></thead><tbody id="orderBody"></tbody></table>
+          </div>
+        </div>
+        <p class="footnote" id="orderCount"></p>
+      </section>
+
+      <!-- ===== PENGGUNA ===== -->
+      <section id="view-users" class="view hidden">
+        <div class="page-head">
+          <div><p class="eyebrow">Akses</p><h1>Pengguna</h1><p class="page-sub">Kelola akun dan peran yang dapat mengakses ruang kerja.</p></div>
+          <div class="head-actions"><button id="addUserBtn" class="btn btn-primary" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Tambah pengguna</button></div>
+        </div>
+        <div class="mini-stats">
+          <article class="mini-stat"><span>Total akun</span><strong id="userTotal">–</strong></article>
+          <article class="mini-stat"><span>Admin</span><strong id="userAdmins">–</strong></article>
+          <article class="mini-stat"><span>Pengguna</span><strong id="userUsers">–</strong></article>
+        </div>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table><thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th class="num">Aksi</th></tr></thead><tbody id="userBody"></tbody></table>
+          </div>
+        </div>
+        <p class="footnote">Akun tersimpan di database SQLite lokal (<code>data.db</code>) dengan password ter-hash bcrypt, sesi persisten (12 jam), dan proteksi CSRF + lockout login. Jangan gunakan pola ini di produksi.</p>
+      </section>
+
+      <!-- ===== AKTIVITAS ===== -->
+      <section id="view-activity" class="view hidden">
+        <div class="page-head">
+          <div><p class="eyebrow">Jejak audit</p><h1>Aktivitas</h1><p class="page-sub">Catatan aksi terakhir di sistem, terbaru di atas.</p></div>
+          <div class="head-actions">
+            <div class="field"><label class="sr-only" for="activityFilter">Filter jenis aktivitas</label><select id="activityFilter"><option value="">Semua aktivitas</option><option value="product">Produk</option><option value="stock">Stok</option><option value="user">Pengguna</option><option value="auth">Masuk / keluar</option><option value="profile">Profil</option></select></div>
+            <button id="refreshActivityBtn" class="btn btn-outline" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Muat ulang</button>
+          </div>
+        </div>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Detail</th></tr></thead><tbody id="activityBody"></tbody></table>
+          </div>
+        </div>
+        <p class="footnote" id="activityCount">Audit trail tersimpan permanen di database SQLite (retensi otomatis: 50 entri terbaru, maks. 30 hari). Riwayat pergerakan stok juga permanen di database SQLite (<code>data.db</code>).</p>
+      </section>
+
+      <!-- ===== PENGATURAN ===== -->
+      <section id="view-settings" class="view hidden">
+        <div class="page-head"><div><p class="eyebrow">Preferensi</p><h1>Pengaturan</h1><p class="page-sub">Profil akun, tampilan, dan preferensi lokal browser.</p></div></div>
+        <div class="settings-grid">
+          <article class="panel settings-panel">
+            <div class="panel-head"><div><h2>Profil</h2><p class="panel-sub">Nama ini tampil di header dan catatan aktivitas.</p></div></div>
+            <div class="setting-row"><span class="setting-k">Username</span><span id="setUsername" class="mono"></span></div>
+            <div class="setting-row"><span class="setting-k">Peran</span><span id="setRole" class="tag"></span></div>
+            <div class="setting-row"><span class="setting-k">Login terakhir</span><span id="lastLogin">—</span></div>
+            <form id="profileForm" novalidate>
+              <div class="field"><label for="setName">Nama tampil</label><input id="setName" autocomplete="name" required></div>
+              <div id="setError" class="alert" role="alert"></div>
+              <div class="settings-actions"><button id="saveProfileBtn" class="btn btn-primary" type="submit">Simpan nama</button></div>
+            </form>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h2>Tampilan</h2><p class="panel-sub">Tema mengikuti preferensi sistem atau pilihan manual.</p></div></div>
+            <div id="themeOptions" class="theme-options" role="group" aria-label="Pilihan tema">
+              <button type="button" class="theme-option" data-theme-choice="light"><span class="theme-preview theme-light" aria-hidden="true"></span><strong>Terang</strong><small>Kanvas kertas hangat</small></button>
+              <button type="button" class="theme-option" data-theme-choice="dark"><span class="theme-preview theme-dark" aria-hidden="true"></span><strong>Gelap</strong><small>Permukaan arang lembut</small></button>
+              <button type="button" class="theme-option" data-theme-choice="system"><span class="theme-preview theme-system" aria-hidden="true"></span><strong>Sistem</strong><small>Ikuti perangkat</small></button>
+            </div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h2>Preferensi lokal</h2><p class="panel-sub">Tersimpan di browser ini, bukan di database server.</p></div></div>
+            <p class="panel-sub">Reset ukuran halaman, urutan, mode tampilan, dan filter produk ke bawaan.</p>
+            <div class="settings-actions"><button id="resetPrefsBtn" class="btn btn-outline" type="button">Reset preferensi</button></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h2>Sumber data</h2><p class="panel-sub">Semua perubahan produk dan stok tersimpan ke file JSON lokal.</p></div></div>
+            <div class="setting-row"><span class="setting-k">Penyimpanan</span><span class="mono">data.db (SQLite)</span></div>
+            <div class="setting-row"><span class="setting-k">Riwayat stok</span><span>Persisten</span></div>
+            <div class="setting-row"><span class="setting-k">Audit aktivitas</span><span>Memori server</span></div>
+            <div class="settings-actions admin-only"><button id="backupBtn" class="btn btn-outline" type="button">Unduh backup JSON</button><button id="restoreBtn" class="btn btn-outline" type="button">Pulihkan dari backup JSON</button><input id="restoreFile" type="file" accept=".json,application/json" hidden></div>
+            <p class="field-hint admin-only">Database memakai SQLite lokal (<span class="mono">data.db</span>); <span class="mono">data.json</span> lama diimpor otomatis sekali saat pertama kali. Salinan JSON lengkap (pengguna, produk, pesanan, riwayat stok) untuk arsip manual. Pemulihan menimpa seluruh data saat ini; salinan keamanan <span class="mono">data.json.pre-restore.bak</span> dibuat otomatis sebelum ditimpa.</p>
+          </article>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</section>
+
+<!-- ===== DIALOG PESANAN ===== -->
+<dialog id="orderDialog" class="dialog-wide" aria-labelledby="orderDialogTitle">
+  <form id="orderForm" class="dialog-body" novalidate>
+    <div class="dialog-head"><div><p class="eyebrow">Penjualan</p><h2 id="orderDialogTitle">Pesanan baru</h2><p class="sub">Harga diambil dari katalog saat ini dan stok langsung dipotong.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="orderDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="form-grid">
+      <div class="field full"><label for="oCustomer">Nama pelanggan <span class="req">*</span></label><input id="oCustomer" name="customer" maxlength="120" required placeholder="mis. Toko Berkah, Sari Wulandari…"></div>
+      <div class="field full"><label for="oNote">Catatan</label><textarea id="oNote" name="note" rows="2" maxlength="240" placeholder="Catatan khusus pesanan (opsional)…"></textarea></div>
+    </div>
+    <div class="order-items-head">
+      <h3>Item pesanan</h3>
+      <button id="addOrderItemBtn" class="btn btn-outline btn-sm" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Tambah item</button>
+    </div>
+    <div id="orderItems" class="order-items"></div>
+    <p id="orderTotalPreview" class="order-total-preview" aria-live="polite"></p>
+    <div id="orderError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button id="clearDraftBtn" class="btn btn-outline" type="button">Hapus draft</button><button id="cancelOrderBtn" class="btn btn-outline" type="button">Batal</button><button id="saveOrderBtn" class="btn btn-primary" type="submit">Buat pesanan</button></div>
+  </form>
+</dialog>
+
+<!-- ===== DIALOG DETAIL PESANAN ===== -->
+<dialog id="orderDetailDialog" class="dialog-wide" aria-labelledby="orderDetailTitle">
+  <div class="dialog-body">
+    <div class="dialog-head"><div><p class="eyebrow">Detail pesanan</p><h2 id="orderDetailTitle">—</h2></div><button type="button" class="icon-btn dialog-close" data-close-dialog="orderDetailDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="orderDetailContent"></div>
+    <div class="dialog-actions">
+      <button id="closeOrderDetailBtn" class="btn btn-outline" type="button">Tutup</button>
+      <button id="orderDetailPrintBtn" class="btn btn-outline" type="button">Cetak nota</button>
+      <button id="orderDetailDuplicateBtn" class="btn btn-outline" type="button">Salin pesanan</button>
+      <button id="orderDetailCancelBtn" class="btn btn-danger-ghost" type="button">Batalkan pesanan</button>
+      <button id="orderDetailPayBtn" class="btn btn-primary" type="button">Tandai lunas</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ===== DIALOG PRODUK ===== -->
+<dialog id="productDialog" class="dialog-wide" aria-labelledby="dialogTitle">
+  <form id="productForm" class="dialog-body" novalidate>
+    <div class="dialog-head"><div><p class="eyebrow" id="productDialogEyebrow">Inventaris</p><h2 id="dialogTitle">Tambah produk</h2><p class="sub">Perubahan tersimpan ke database SQLite. SKU kosong dibuat otomatis.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="productDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="form-grid">
+      <div class="field full"><label for="pName">Nama produk <span class="req">*</span></label><input id="pName" name="name" maxlength="120" required></div>
+      <div class="field"><label for="pSku">SKU</label><input id="pSku" name="sku" placeholder="BTK-043" maxlength="24" autocomplete="off"></div>
+      <div class="field"><label for="pCategory">Kategori <span class="req">*</span></label><input id="pCategory" name="category" list="catList" required><datalist id="catList"></datalist></div>
+      <div class="field"><label for="pMotif">Motif</label><input id="pMotif" name="motif" list="motifList" placeholder="Kawung"><datalist id="motifList"><option value="Kawung"></option><option value="Parang"></option><option value="Mega Mendung"></option><option value="Truntum"></option><option value="Sekar Jagad"></option><option value="Watu Pecah"></option><option value="Ceplok"></option></datalist></div>
+      <div class="field"><label for="pMaterial">Bahan</label><input id="pMaterial" name="material" placeholder="Primisima"></div>
+      <div class="field"><label for="pOrigin">Asal daerah</label><input id="pOrigin" name="origin" list="originList" placeholder="Solo"><datalist id="originList"><option value="Solo"></option><option value="Yogyakarta"></option><option value="Pekalongan"></option><option value="Cirebon"></option></datalist></div>
+      <div class="field"><label for="pSupplier">Supplier</label><input id="pSupplier" name="supplier" list="supplierList" placeholder="Koperasi Batik Solo"><datalist id="supplierList"></datalist></div>
+      <div class="field"><label for="pPrice">Harga jual (Rp) <span class="req">*</span></label><input id="pPrice" name="price" type="number" min="0" step="1" inputmode="numeric" required></div>
+      <div class="field"><label for="pCost">Harga pokok (Rp)</label><input id="pCost" name="cost" type="number" min="0" step="1" inputmode="numeric" value="0"></div>
+      <div class="field"><label for="pStock">Stok <span class="req">*</span></label><input id="pStock" name="stock" type="number" min="0" step="1" inputmode="numeric" required></div>
+      <div class="field"><label for="pMinStock">Stok minimum</label><input id="pMinStock" name="min_stock" type="number" min="0" step="1" inputmode="numeric" value="5"></div>
+      <div class="field full"><label for="pDescription">Deskripsi</label><textarea id="pDescription" name="description" rows="3" maxlength="500" placeholder="Karakter produk, kegunaan, dan keunggulan singkat…"></textarea></div>
+    </div>
+    <p id="productMarginPreview" class="margin-preview"></p>
+    <div id="dialogError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button id="cancelProductBtn" class="btn btn-outline" type="button">Batal</button><button id="saveProductBtn" class="btn btn-primary" type="submit">Simpan produk</button></div>
+  </form>
+</dialog>
+
+<!-- ===== DIALOG RESTOK ===== -->
+<dialog id="restockDialog" aria-labelledby="restockTitle">
+  <form id="restockForm" class="dialog-body" novalidate>
+    <div class="dialog-head"><div><p class="eyebrow">Mutasi stok</p><h2 id="restockTitle">Sesuaikan stok</h2><p class="sub">Setiap perubahan tercatat di riwayat stok.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="restockDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="restockProduct" class="restock-product"></div>
+    <div class="field"><label for="restockMode">Jenis penyesuaian</label><select id="restockMode"><option value="in">Stok masuk (+)</option><option value="out">Stok keluar (−)</option><option value="set">Set stok baru</option></select></div>
+    <div class="field"><label for="restockQty" id="restockQtyLabel">Jumlah masuk</label><input id="restockQty" type="number" min="0" step="1" inputmode="numeric" required></div>
+    <div class="field"><label for="restockNote">Catatan</label><input id="restockNote" maxlength="240" placeholder="mis. Restok dari pengrajin, penjualan harian…" autocomplete="off"></div>
+    <div id="restockPreview" class="restock-preview" aria-live="polite"></div>
+    <div id="restockError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button id="cancelRestockBtn" class="btn btn-outline" type="button">Batal</button><button id="saveRestockBtn" class="btn btn-primary" type="submit">Simpan stok</button></div>
+  </form>
+</dialog>
+
+<!-- ===== DIALOG PENGGUNA ===== -->
+<dialog id="userDialog" aria-labelledby="userDialogTitle">
+  <form id="userForm" class="dialog-body" novalidate>
+    <div class="dialog-head"><div><p class="eyebrow">Akses</p><h2 id="userDialogTitle">Tambah pengguna</h2><p class="sub">Akun baru langsung aktif dan tersimpan ke database SQLite.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="userDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="field"><label for="uUsername">Username <span class="req">*</span></label><input id="uUsername" name="username" autocomplete="off" required></div>
+    <div class="field"><label for="uName">Nama <span class="req">*</span></label><input id="uName" name="name" autocomplete="off" required></div>
+    <div class="field"><label for="uRole">Peran</label><select id="uRole" name="role"><option value="user">user — lihat &amp; kelola produk</option><option value="admin">admin — akses penuh</option></select></div>
+    <div class="field"><label for="uPassword">Password (min. 6 karakter) <span class="req">*</span></label><input id="uPassword" name="password" type="password" autocomplete="new-password" required></div>
+    <div id="userDialogError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button id="cancelUserBtn" class="btn btn-outline" type="button">Batal</button><button id="saveUserBtn" class="btn btn-primary" type="submit">Tambah pengguna</button></div>
+  </form>
+</dialog>
+
+<!-- ===== DIALOG HAPUS ===== -->
+<dialog id="deleteDialog" aria-labelledby="deleteTitle">
+  <div class="dialog-body">
+    <div class="dialog-head"><div><p class="eyebrow">Konfirmasi</p><h2 id="deleteTitle">Hapus?</h2></div><button type="button" class="icon-btn dialog-close" data-close-dialog="deleteDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="sub"><span id="delKind">Produk</span> <b id="delName"></b> <span id="delSuffix">akan dihapus permanen dari database.</span></p>
+    <div id="deleteError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button id="cancelDeleteBtn" class="btn btn-outline" type="button">Batal</button><button id="confirmDeleteBtn" class="btn btn-danger" type="button">Hapus</button></div>
+  </div>
+</dialog>
+
+<!-- ===== DIALOG DETAIL ===== -->
+<dialog id="detailDialog" class="dialog-wide" aria-labelledby="detailTitle">
+  <div class="dialog-body">
+    <div class="dialog-head"><div><p class="eyebrow">Detail produk</p><h2 id="detailTitle" class="sr-only">Detail produk</h2></div><button type="button" class="icon-btn dialog-close" data-close-dialog="detailDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="detailContent"></div>
+    <div class="dialog-actions"><button id="closeDetailBtn" class="btn btn-outline" type="button">Tutup</button><button id="detailRestockBtn" class="btn btn-outline admin-only" type="button">Sesuaikan stok</button><button id="detailEditBtn" class="btn btn-primary admin-only" type="button">Ubah produk</button></div>
+  </div>
+</dialog>
+
+<!-- ===== DIALOG BULK ===== -->
+<dialog id="bulkPriceDialog" aria-labelledby="bulkPriceTitle">
+  <form id="bulkPriceForm" class="dialog-body" novalidate>
+    <div class="dialog-head"><div><p class="eyebrow">Aksi massal</p><h2 id="bulkPriceTitle">Ubah harga</h2><p class="sub"><span id="bulkPriceCount">0</span> produk terpilih akan diperbarui.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="bulkPriceDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="field"><label for="bulkPriceMode">Mode perubahan</label><select id="bulkPriceMode"><option value="percent">Persentase (%)</option><option value="nominal">Nominal (Rp)</option></select></div>
+    <div class="field"><label for="bulkPriceValue">Nilai perubahan</label><input id="bulkPriceValue" type="number" step="1" inputmode="numeric" placeholder="mis. 10 atau -5" required><p class="field-hint">Gunakan angka negatif untuk menurunkan harga.</p></div>
+    <p id="bulkPriceHint" class="formula-hint"></p>
+    <div id="bulkPriceError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button id="cancelBulkPriceBtn" class="btn btn-outline" type="button">Batal</button><button id="applyBulkPriceBtn" class="btn btn-primary" type="submit">Terapkan</button></div>
+  </form>
+</dialog>
+
+<dialog id="bulkCategoryDialog" aria-labelledby="bulkCategoryTitle">
+  <form id="bulkCategoryForm" class="dialog-body" novalidate>
+    <div class="dialog-head"><div><p class="eyebrow">Aksi massal</p><h2 id="bulkCategoryTitle">Ubah kategori</h2><p class="sub"><span id="bulkCategoryCount">0</span> produk terpilih akan dipindahkan.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="bulkCategoryDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="field"><label for="bulkCategoryInput">Kategori baru</label><input id="bulkCategoryInput" list="catList" placeholder="mis. Kain" required></div>
+    <div id="bulkCategoryError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button id="cancelBulkCategoryBtn" class="btn btn-outline" type="button">Batal</button><button id="applyBulkCategoryBtn" class="btn btn-primary" type="submit">Terapkan</button></div>
+  </form>
+</dialog>
+
+<!-- ===== DIALOG IMPOR ===== -->
+<dialog id="importDialog" aria-labelledby="importTitle">
+  <div class="dialog-body">
+    <div class="dialog-head"><div><p class="eyebrow">Impor data</p><h2 id="importTitle">Impor produk dari CSV</h2><p class="sub">Header yang dikenali: <code>SKU,Nama,Motif,Kategori,Bahan,Asal,Supplier,Harga,HargaPokok,Stok,StokMin,Deskripsi</code>. Format lama <code>Nama,Motif,Kategori,Harga,Stok</code> tetap didukung.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="importDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="field"><label for="importFile">File CSV</label><input id="importFile" type="file" accept=".csv,text/csv"></div>
+    <p id="importResult" class="import-result" role="status"></p>
+    <div class="dialog-actions"><button id="cancelImportBtn" class="btn btn-outline" type="button">Tutup</button><button id="doImportBtn" class="btn btn-primary" type="button">Impor</button></div>
+  </div>
+</dialog>
+
+<!-- ===== DIALOG PULIHKAN BACKUP ===== -->
+<dialog id="restoreDialog" aria-labelledby="restoreDialogTitle">
+  <div class="dialog-body">
+    <div class="dialog-head"><div><p class="eyebrow">Pemulihan data</p><h2 id="restoreDialogTitle">Pulihkan dari backup?</h2><p class="sub">Seluruh data saat ini (pengguna, produk, pesanan, riwayat stok) akan ditimpa oleh isi backup.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="restoreDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="setting-row"><span class="setting-k">File</span><span id="restoreFileName" class="mono">-</span></div>
+    <p id="restoreSummary" class="sub"></p>
+    <p class="field-hint">Sebelum ditimpa, data saat ini disalin ke <span class="mono">data.json.pre-restore.bak</span> agar bisa dikembalikan manual.</p>
+    <div id="restoreError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button id="cancelRestoreBtn" class="btn btn-outline" type="button">Batal</button><button id="confirmRestoreBtn" class="btn btn-danger" type="button">Pulihkan data</button></div>
+  </div>
+</dialog>
+
+<!-- ===== DIALOG STOK MENIPIS ===== -->
+<dialog id="lowDialog" class="dialog-wide" aria-labelledby="lowTitle">
+  <div class="dialog-body">
+    <div class="dialog-head"><div><p class="eyebrow">Notifikasi stok</p><h2 id="lowTitle">Perlu restok</h2><p class="sub" id="lowDialogSummary"></p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="lowDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <ul id="lowDialogList" class="low-list low-dialog-list"></ul>
+    <div class="dialog-actions"><button id="closeLowBtn" class="btn btn-outline" type="button">Tutup</button></div>
+  </div>
+</dialog>
+
+<!-- ===== DIALOG RENCANA PEMBELIAN ===== -->
+<dialog id="reorderDialog" class="dialog-wide" aria-labelledby="reorderTitle">
+  <div class="dialog-body">
+    <div class="dialog-head"><div><p class="eyebrow">Pengadaan</p><h2 id="reorderTitle">Rencana pembelian ulang</h2><p class="sub">Target stok = 2× stok minimum (minimal 2 unit) untuk produk menipis atau habis.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="reorderDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="reorder-summary" id="reorderSummary"></p>
+    <div class="table-scroll">
+      <table><thead><tr><th>Produk</th><th>Stok</th><th class="num">Saran</th><th class="num">HPP</th><th class="num">Estimasi</th><th class="num">Aksi</th></tr></thead><tbody id="reorderBody"></tbody></table>
+    </div>
+    <div class="dialog-actions">
+      <button id="reorderRefreshBtn" class="btn btn-outline" type="button">Muat ulang</button>
+      <button id="exportReorderBtn" class="btn btn-outline" type="button">Ekspor CSV</button>
+      <button id="closeReorderBtn" class="btn btn-primary" type="button">Tutup</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ===== COMMAND PALETTE ===== -->
+<dialog id="paletteDialog" class="palette-dialog" aria-labelledby="paletteTitle">
+  <div class="dialog-body palette-body">
+    <h2 id="paletteTitle" class="sr-only">Cari</h2>
+    <div class="palette-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="paletteInput" type="search" placeholder="Cari halaman, produk, atau aksi…" aria-label="Cari halaman, produk, atau aksi" autocomplete="off"></div>
+    <div id="paletteResults" class="palette-results" role="listbox" aria-label="Hasil pencarian"></div>
+    <div class="palette-foot"><span><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> pilih</span><span><kbd class="kbd">Enter</kbd> buka</span><span><kbd class="kbd">Esc</kbd> tutup</span><button id="closePaletteBtn" class="text-btn" type="button">Tutup</button></div>
+  </div>
+</dialog>
+
+<!-- ===== DIALOG PINTASAN ===== -->
+<dialog id="shortcutsDialog" aria-labelledby="shortcutsTitle">
+  <div class="dialog-body">
+    <div class="dialog-head"><div><p class="eyebrow">Efisiensi</p><h2 id="shortcutsTitle">Pintasan keyboard</h2><p class="sub">Berlaku di seluruh ruang kerja.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="shortcutsDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="shortcut-list">
+      <div class="shortcut-row"><span>Command palette</span><span><kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">K</kbd></span></div>
+      <div class="shortcut-row"><span>Cari produk</span><span><kbd class="kbd">/</kbd></span></div>
+      <div class="shortcut-row"><span>Produk baru (admin)</span><span><kbd class="kbd">N</kbd></span></div>
+      <div class="shortcut-row"><span>Navigasi cepat: Ringkasan / Produk / Pesanan / Pengguna / Aktivitas / Pengaturan</span><span><kbd class="kbd">G</kbd> lalu <kbd class="kbd">R</kbd>/<kbd class="kbd">P</kbd>/<kbd class="kbd">O</kbd>/<kbd class="kbd">U</kbd>/<kbd class="kbd">A</kbd>/<kbd class="kbd">S</kbd></span></div>
+      <div class="shortcut-row"><span>Rencana pembelian ulang</span><span><kbd class="kbd">G</kbd> lalu <kbd class="kbd">B</kbd></span></div>
+      <div class="shortcut-row"><span>Dialog pintasan ini</span><span><kbd class="kbd">?</kbd></span></div>
+      <div class="shortcut-row"><span>Tutup dialog aktif</span><span><kbd class="kbd">Esc</kbd></span></div>
+      <div class="shortcut-row"><span>Buka detail produk</span><span>Klik nama produk</span></div>
+    </div>
+    <div class="dialog-actions"><button id="closeShortcutsBtn" class="btn btn-outline" type="button">Tutup</button></div>
+  </div>
+</dialog>
+
+<div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
