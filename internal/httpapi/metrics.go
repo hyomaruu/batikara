@@ -12,13 +12,12 @@ import (
 
 // metrics adalah registry metrik proses sederhana (format Prometheus text).
 type metrics struct {
-	requestsTotal   atomic.Int64
-	requestErrors   atomic.Int64
-	inFlight        atomic.Int64
-	mu              sync.Mutex
-	byRoute         map[string]*routeStat
-	startedAt       time.Time
-	activeRelations int64
+	requestsTotal atomic.Int64
+	requestErrors atomic.Int64
+	inFlight      atomic.Int64
+	mu            sync.Mutex
+	byRoute       map[string]*routeStat
+	startedAt     time.Time
 }
 
 type routeStat struct {

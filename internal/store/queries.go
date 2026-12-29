@@ -20,7 +20,7 @@ func queryUsers(q dbtx) ([]User, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]User, 0)
 	for rows.Next() {
 		var u User
@@ -63,7 +63,7 @@ func queryProducts(q dbtx) ([]Product, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]Product, 0)
 	for rows.Next() {
 		p, err := scanProduct(rows)
@@ -127,7 +127,7 @@ func queryProductRefs(q dbtx) ([]productRef, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]productRef, 0)
 	for rows.Next() {
 		var r productRef
@@ -185,7 +185,7 @@ func queryMovements(q dbtx, limit int, descending bool) ([]Movement, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]Movement, 0)
 	for rows.Next() {
 		var m Movement
@@ -269,7 +269,7 @@ func queryOrderItems(q dbtx, orderID int) ([]OrderItem, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := make([]OrderItem, 0)
 	for rows.Next() {
 		var it OrderItem

@@ -112,7 +112,7 @@ func (s *Store) Jobs(limit int) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]Job, 0)
 	for rows.Next() {
 		j, err := scanJob(rows)

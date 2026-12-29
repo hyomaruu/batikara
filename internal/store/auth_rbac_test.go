@@ -105,7 +105,7 @@ func TestPersistentSessionsCSRFAndExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer reloaded.Close()
+	defer func() { _ = reloaded.Close() }()
 	if _, ok := reloaded.UserByToken(sess.Token); !ok {
 		t.Fatal("sesi tidak persisten setelah restart store")
 	}
