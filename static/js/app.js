@@ -22,6 +22,7 @@ import {
 import { initPalette, openPalette } from './palette.js';
 import { initRouter, parseHash, setRouteHash, pushRouteHash } from './router.js';
 import { initStockEvents } from './stock-events.js';
+import { initBusiness, loadBusinessData, renderProfitLoss } from './business.js';
 import { initReorder, openReorderDialog, refreshReorderReport, getReorderReport } from './reorder.js';
 import { initDeleteDialog, openDeleteDialog } from './delete-dialog.js';
 import { toastSuccess, toastError, toastInfo } from './toast.js';
@@ -132,7 +133,7 @@ function routeParamsFor(view) {
 
 function navigate(view, { push = true } = {}) {
   if (!state.user) return;
-  const allowed = ['overview', 'products', 'orders', 'users', 'activity', 'settings'];
+  const allowed = ['overview', 'products', 'orders', 'users', 'activity', 'locations', 'purchases', 'customers', 'reports', 'settings'];
   let next = allowed.includes(view) ? view : 'overview';
   if (next === 'users' && state.user.role !== 'admin') {
     toastInfo('Halaman Pengguna hanya dapat diakses admin.');
@@ -154,7 +155,10 @@ function navigate(view, { push = true } = {}) {
   else if (next === 'activity') {
     renderActivity();
     loadActivity();
-  } else if (next === 'settings') renderSettings();
+  }
+  else if (next === 'locations' || next === 'purchases' || next === 'customers') loadBusinessData();
+  else if (next === 'reports') renderProfitLoss();
+  else if (next === 'settings') renderSettings();
 }
 
 /* ---------- Login / session lifecycle ---------- */
@@ -451,6 +455,7 @@ export async function initApp() {
     openDetail: openProductDetail
   });
   initDeleteDialog(performDelete);
+  initBusiness({ refresh: refreshData });
   bindGlobalUi();
   initRouter((route) => applyHashRoute(route));
   initStockEvents({

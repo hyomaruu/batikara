@@ -29,6 +29,9 @@ Aplikasi web katalog/inventaris batik berbasis Go (hanya stdlib + SQLite) dengan
 - **Tabel virtualized** — untuk halaman besar (≥50) hanya jendela baris di sekitar posisi gulir yang dirender (DOM tetap kecil).
 - **Optimistic UI** — simpan produk & sesuaikan stok menerapkan perubahan lokal lebih dulu dan rollback otomatis bila server menolak.
 - **Offline draft** — isi dialog tambah/ubah produk tersimpan otomatis di localStorage dan dipulihkan saat dialog dibuka lagi; dibersihkan setelah simpan sukses. (Draft order sudah tersedia sebelumnya.)
+- **UI bisnis lengkap** — view Lokasi & Transfer, Pembelian (supplier + PO + penerimaan), Pelanggan (master, piutang terbuka, retur/refund), serta Laporan Laba-Rugi dengan filter periode; deep link tersedia untuk view baru.
+- **Ganti password sendiri** (`PUT /api/me/password`) dengan verifikasi password lama; sesi lain dicabut otomatis.
+- **Security headers** — CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy pada semua respons.
 ## Menjalankan
 
 Persyaratan: Go â‰¥ 1.27 (lihat `go.mod`). Tidak butuh `gcc`/`CGO` â€” driver SQLite `modernc.org/sqlite` murni Go.
@@ -139,6 +142,7 @@ Image distroless multi-stage; data (SQLite) di volume `/app`. Healthcheck memaka
 
 - Repo dan contoh ini ditujukan untuk pengembangan lokal: login demo, cookie tanpa `Secure` (HTTP), tanpa rate-limit jaringan/proxy. Untuk produksi tambahkan HTTPS, ganti kredensial demo, dan letakkan di belakang reverse proxy.
 - Backup JSON berisi hash password pengguna â€” simpan dengan aman.
+
 
 
 

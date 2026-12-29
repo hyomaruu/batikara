@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -130,6 +131,49 @@ func (srv *Server) handleMeDispatch(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method tidak diizinkan"})
 	}
+}
+
+// handleChangePassword: PUT /api/me/password {old_password, new_password}
+func (srv *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPut {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method tidak diizinkan"})
+		return
+	}
+	u, ok := srv.currentUser(r)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "belum login"})
+		return
+	}
+	var in struct {
+		OldPassword string `json:"old_password"`
+		NewPassword string `json:"new_password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body JSON tidak valid"})
+		return
+	}
+	if len(in.NewPassword) < 6 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "password baru minimal 6 karakter"})
+		return
+	}
+	keepToken := ""
+	if c, err := r.Cookie("session"); err == nil {
+		keepToken = c.Value
+	}
+	if err := srv.storeFor(r).ChangePassword(u.Username, in.OldPassword, in.NewPassword, keepToken); err != nil {
+		if errors.Is(err, store.ErrForbidden) {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "password lama salah"})
+			return
+		}
+		if errors.Is(err, store.ErrNotFound) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "pengguna tidak ditemukan"})
+			return
+		}
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan data"})
+		return
+	}
+	srv.storeFor(r).RecordActivity(u.Username, "profile.password", "Mengganti password")
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (srv *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request) {

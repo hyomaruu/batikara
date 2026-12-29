@@ -1,9 +1,9 @@
-/* ===== SPA hash router + deep link =====
+﻿/* ===== SPA hash router + deep link =====
    Format: #/overview | #/products?q=&status=&page= | #/orders | #/orders/{id}
    | #/users | #/activity | #/settings
    Router hanya membaca/menulis hash; navigasi tetap lewat navigate() di app.js
    agar guard role & pemuatan data tidak berubah. */
-const VIEWS = ['overview', 'products', 'orders', 'users', 'activity', 'settings'];
+const VIEWS = ['overview', 'products', 'orders', 'users', 'activity', 'locations', 'purchases', 'customers', 'reports', 'settings'];
 
 let onRoute = () => {};
 let started = false;

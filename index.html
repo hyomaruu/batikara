@@ -84,7 +84,11 @@
       <button class="nav-item" data-view="orders" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h15l-1.5 10h-12z"/><path d="M6 7L5.5 3H2"/><circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></svg><span>Pesanan</span><span class="nav-count" id="navOrderCount">0</span></button>
       <button class="nav-item admin-only" data-view="users" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.5 15.3c2 .8 3.5 2.3 3.5 4.7"/></svg><span>Pengguna</span></button>
       <button class="nav-item" data-view="activity" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 5 12L17 12h4"/></svg><span>Aktivitas</span></button>
-      <button class="nav-item" data-view="settings" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h10M18 8h2M4 16h4M12 16h8"/><circle cx="16" cy="8" r="2.2"/><circle cx="10" cy="16" r="2.2"/></svg><span>Pengaturan</span></button>
+      <button class="nav-item" data-view="locations" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4"/></svg><span>Lokasi</span></button>
+        <button class="nav-item" data-view="purchases" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h13v8H3zM16 10h3l2 2v4h-5zM7 20a1.8 1.8 0 1 0 0 .01M17 20a1.8 1.8 0 1 0 0 .01"/></svg><span>Pembelian</span></button>
+        <button class="nav-item" data-view="customers" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-1.5c0-2-1.6-3.5-5-3.5s-5 1.5-5 3.5V21M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg><span>Pelanggan</span></button>
+        <button class="nav-item" data-view="reports" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M12 20V4M20 20v-7"/></svg><span>Laporan</span></button>
+        <button class="nav-item" data-view="settings" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h10M18 8h2M4 16h4M12 16h8"/><circle cx="16" cy="8" r="2.2"/><circle cx="10" cy="16" r="2.2"/></svg><span>Pengaturan</span></button>
     </nav>
     <div class="side-health">
       <div class="side-health-top"><span>Kesehatan stok</span><strong id="sideStockPct">â€”</strong></div>
@@ -331,6 +335,96 @@
         <p class="footnote" id="activityCount">Audit trail tersimpan permanen di database SQLite (retensi otomatis: 50 entri terbaru, maks. 30 hari). Riwayat pergerakan stok juga permanen di database SQLite (<code>data.db</code>).</p>
       </section>
 
+      <!-- ===== LOKASI ===== -->
+      <section id="view-locations" class="view hidden">
+        <div class="page-head">
+          <div><p class="eyebrow">Inventaris</p><h1>Lokasi &amp; Transfer</h1><p class="page-sub">Gudang dan toko beserta stok per lokasi; pindahkan stok antar lokasi.</p></div>
+          <div class="head-actions">
+            <button id="addLocationBtn" class="btn btn-outline admin-only" type="button">Tambah lokasi</button>
+            <button id="addTransferBtn" class="btn btn-primary admin-only" type="button">Transfer stok</button>
+          </div>
+        </div>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table><thead><tr><th>Kode</th><th>Nama</th><th>Jenis</th><th>Alamat</th><th class="num">Stok produk</th></tr></thead><tbody id="locationBody"></tbody></table>
+          </div>
+        </div>
+        <h2 class="section-title">Riwayat transfer</h2>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table><thead><tr><th>Kode</th><th>Rute</th><th>Item</th><th>Tanggal</th><th>Status</th></tr></thead><tbody id="transferBody"></tbody></table>
+          </div>
+        </div>
+        <p class="footnote">Stok produk adalah total semua lokasi. Transfer dicatat sebagai mutasi keluar di asal dan masuk di tujuan.</p>
+      </section>
+
+      <!-- ===== PEMBELIAN ===== -->
+      <section id="view-purchases" class="view hidden">
+        <div class="page-head">
+          <div><p class="eyebrow">Pengadaan</p><h1>Pembelian</h1><p class="page-sub">Supplier dan purchase order; penerimaan menambah stok lokasi tujuan.</p></div>
+          <div class="head-actions">
+            <button id="addSupplierBtn" class="btn btn-outline admin-only" type="button">Tambah supplier</button>
+            <button id="addPoBtn" class="btn btn-primary admin-only" type="button">Buat PO</button>
+          </div>
+        </div>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table><thead><tr><th>Kode</th><th>Nama</th><th>Kontak</th><th>Telepon</th></tr></thead><tbody id="supplierBody"></tbody></table>
+          </div>
+        </div>
+        <h2 class="section-title">Purchase order</h2>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table><thead><tr><th>Kode</th><th>Supplier</th><th>Item</th><th class="num">Total</th><th>Status</th><th class="num">Aksi</th></tr></thead><tbody id="poBody"></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PELANGGAN ===== -->
+      <section id="view-customers" class="view hidden">
+        <div class="page-head">
+          <div><p class="eyebrow">Penjualan</p><h1>Pelanggan &amp; Piutang</h1><p class="page-sub">Master pelanggan, piutang terbuka, dan retur/refund.</p></div>
+          <div class="head-actions">
+            <button id="addCustomerBtn" class="btn btn-outline admin-only" type="button">Tambah pelanggan</button>
+            <button id="addReturnBtn" class="btn btn-primary admin-only" type="button">Catat retur</button>
+          </div>
+        </div>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table><thead><tr><th>Kode</th><th>Nama</th><th>Telepon</th><th class="num">Batas kredit</th></tr></thead><tbody id="customerBody"></tbody></table>
+          </div>
+        </div>
+        <h2 class="section-title">Piutang terbuka</h2>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table><thead><tr><th>Pesanan</th><th>Pelanggan</th><th class="num">Total</th><th class="num">Direfund</th><th class="num">Sisa</th><th class="num">Aksi</th></tr></thead><tbody id="receivableBody"></tbody></table>
+          </div>
+        </div>
+        <h2 class="section-title">Riwayat retur</h2>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table><thead><tr><th>Kode</th><th>Pesanan</th><th>Alasan</th><th class="num">Refund</th><th>Stok</th></tr></thead><tbody id="returnBody"></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== LAPORAN ===== -->
+      <section id="view-reports" class="view hidden">
+        <div class="page-head">
+          <div><p class="eyebrow">Keuangan</p><h1>Laporan Laba-Rugi</h1><p class="page-sub">Atas pesanan lunas dalam periode; HPP dari snapshot harga pokok per item.</p></div>
+          <div class="head-actions">
+            <div class="field"><label for="plFrom">Dari</label><input id="plFrom" type="date"></div>
+            <div class="field"><label for="plTo">Sampai</label><input id="plTo" type="date"></div>
+            <button id="refreshPLBtn" class="btn btn-outline" type="button">Muat ulang</button>
+          </div>
+        </div>
+        <p class="footnote" id="plSummary"></p>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table><thead><tr><th>Komponen</th><th class="num">Nilai</th></tr></thead><tbody id="plBody"></tbody></table>
+          </div>
+        </div>
+      </section>
       <!-- ===== PENGATURAN ===== -->
       <section id="view-settings" class="view hidden">
         <div class="page-head"><div><p class="eyebrow">Preferensi</p><h1>Pengaturan</h1><p class="page-sub">Profil akun, tampilan, dan preferensi lokal browser.</p></div></div>
@@ -344,6 +438,34 @@
               <div class="field"><label for="setName">Nama tampil</label><input id="setName" autocomplete="name" required></div>
               <div id="setError" class="alert" role="alert"></div>
               <div class="settings-actions"><button id="saveProfileBtn" class="btn btn-primary" type="submit">Simpan nama</button></div>
+            </form>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h2>Ganti password</h2><p class="panel-sub">Verifikasi password lama; sesi lain Anda dicabut otomatis.</p></div></div>
+            <form id="passwordForm" novalidate>
+              <div class="field"><label for="pwOld">Password lama</label><input id="pwOld" type="password" autocomplete="current-password" required></div>
+              <div class="field"><label for="pwNew">Password baru (min. 6 karakter)</label><input id="pwNew" type="password" autocomplete="new-password" required></div>
+              <div class="field"><label for="pwConfirm">Ulangi password baru</label><input id="pwConfirm" type="password" autocomplete="new-password" required></div>
+              <div id="pwError" class="alert" role="alert"></div>
+              <div class="settings-actions"><button id="savePasswordBtn" class="btn btn-primary" type="submit">Ganti password</button></div>
+            </form>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h2>Tenant (cabang)</h2><p class="panel-sub">Pilih tenant aktif untuk seluruh aplikasi (header X-Tenant-Id). Berlaku setelah muat ulang data.</p></div></div>
+            <div class="setting-row"><span class="setting-k">Tenant aktif</span><span id="tenantCurrent" class="mono">default</span></div>
+            <div class="form-grid">
+              <div class="field"><label for="tenantSelect">Pilih tenant</label><select id="tenantSelect"></select></div>
+              <div class="settings-actions"><button id="tenantApplyBtn" class="btn btn-outline" type="button">Terapkan</button></div>
+            </div>
+            <form id="tenantForm" class="admin-only" novalidate>
+              <div class="field"><label for="tenantSlug">Slug tenant baru</label><input id="tenantSlug" maxlength="40" placeholder="mis. cabangsolo"></div>
+              <div class="form-grid">
+                <div class="field"><label for="tenantAdminUser">Username admin</label><input id="tenantAdminUser" maxlength="60"></div>
+                <div class="field"><label for="tenantAdminName">Nama admin</label><input id="tenantAdminName" maxlength="120"></div>
+              </div>
+              <div class="field"><label for="tenantAdminPass">Password admin (min. 6)</label><input id="tenantAdminPass" type="password" autocomplete="new-password"></div>
+              <div id="tenantError" class="alert" role="alert"></div>
+              <div class="settings-actions"><button id="createTenantBtn" class="btn btn-primary" type="submit">Buat tenant</button></div>
             </form>
           </article>
           <article class="panel">
@@ -459,6 +581,101 @@
   </form>
 </dialog>
 
+<!-- ===== DIALOG BISNIS ===== -->
+<dialog id="locationDialog" aria-labelledby="locationDialogTitle">
+  <form id="locationForm" class="dialog-body" novalidate>
+    <div class="dialog-head"><div><p class="eyebrow">Inventaris</p><h2 id="locationDialogTitle">Tambah lokasi</h2><p class="sub">Gudang atau toko tempat stok disimpan.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="locationDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="field"><label for="locCode">Kode <span class="req">*</span></label><input id="locCode" maxlength="24" required placeholder="mis. TKO-1"></div>
+    <div class="field"><label for="locName">Nama <span class="req">*</span></label><input id="locName" maxlength="80" required></div>
+    <div class="field"><label for="locKind">Jenis</label><select id="locKind"><option value="gudang">Gudang</option><option value="toko">Toko</option></select></div>
+    <div class="field"><label for="locAddress">Alamat</label><input id="locAddress" maxlength="200"></div>
+    <label class="check-row"><input id="locDefault" type="checkbox"> Jadikan lokasi default</label>
+    <div id="locationError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button class="btn btn-outline" type="button" data-close-dialog="locationDialog">Batal</button><button id="saveLocationBtn" class="btn btn-primary" type="submit">Tambah lokasi</button></div>
+  </form>
+</dialog>
+
+<dialog id="transferDialog" aria-labelledby="transferDialogTitle">
+  <form id="transferForm" class="dialog-body" novalidate>
+    <div class="dialog-head"><div><p class="eyebrow">Inventaris</p><h2 id="transferDialogTitle">Transfer stok</h2><p class="sub">Pindahkan stok antar lokasi (atomik).</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="transferDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="form-grid">
+      <div class="field"><label for="trFrom">Dari lokasi</label><select id="trFrom"></select></div>
+      <div class="field"><label for="trTo">Ke lokasi</label><select id="trTo"></select></div>
+    </div>
+    <div id="trItems"></div>
+    <button id="trAddItemBtn" class="btn btn-outline btn-sm" type="button">+ Tambah item</button>
+    <div class="field"><label for="trNote">Catatan</label><input id="trNote" maxlength="240"></div>
+    <div id="transferError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button class="btn btn-outline" type="button" data-close-dialog="transferDialog">Batal</button><button id="saveTransferBtn" class="btn btn-primary" type="submit">Transfer</button></div>
+  </form>
+</dialog>
+
+<dialog id="supplierDialog" aria-labelledby="supplierDialogTitle">
+  <form id="supplierForm" class="dialog-body" novalidate>
+    <div class="dialog-head"><div><p class="eyebrow">Pengadaan</p><h2 id="supplierDialogTitle">Tambah supplier</h2></div><button type="button" class="icon-btn dialog-close" data-close-dialog="supplierDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="field"><label for="supName">Nama <span class="req">*</span></label><input id="supName" maxlength="120" required></div>
+    <div class="field"><label for="supContact">Kontak</label><input id="supContact" maxlength="120"></div>
+    <div class="form-grid">
+      <div class="field"><label for="supEmail">Email</label><input id="supEmail" type="email" maxlength="120"></div>
+      <div class="field"><label for="supPhone">Telepon</label><input id="supPhone" maxlength="40"></div>
+    </div>
+    <div class="field"><label for="supAddress">Alamat</label><input id="supAddress" maxlength="200"></div>
+    <div id="supplierError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button class="btn btn-outline" type="button" data-close-dialog="supplierDialog">Batal</button><button id="saveSupplierBtn" class="btn btn-primary" type="submit">Tambah supplier</button></div>
+  </form>
+</dialog>
+
+<dialog id="poDialog" class="dialog-wide" aria-labelledby="poDialogTitle">
+  <form id="poForm" class="dialog-body" novalidate>
+    <div class="dialog-head"><div><p class="eyebrow">Pengadaan</p><h2 id="poDialogTitle">Buat purchase order</h2><p class="sub">Status awal draf; terima PO untuk menambah stok.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="poDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="form-grid">
+      <div class="field"><label for="poSupplier">Supplier</label><select id="poSupplier"></select></div>
+      <div class="field"><label for="poLocation">Lokasi tujuan</label><select id="poLocation"></select></div>
+    </div>
+    <div id="poItems"></div>
+    <button id="poAddItemBtn" class="btn btn-outline btn-sm" type="button">+ Tambah item</button>
+    <div class="field"><label for="poNote">Catatan</label><input id="poNote" maxlength="240"></div>
+    <div id="poError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button class="btn btn-outline" type="button" data-close-dialog="poDialog">Batal</button><button id="savePoBtn" class="btn btn-primary" type="submit">Buat PO</button></div>
+  </form>
+</dialog>
+
+<dialog id="customerDialog" aria-labelledby="customerDialogTitle">
+  <form id="customerForm" class="dialog-body" novalidate>
+    <div class="dialog-head"><div><p class="eyebrow">Penjualan</p><h2 id="customerDialogTitle">Tambah pelanggan</h2></div><button type="button" class="icon-btn dialog-close" data-close-dialog="customerDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="field"><label for="cusName">Nama <span class="req">*</span></label><input id="cusName" maxlength="120" required></div>
+    <div class="form-grid">
+      <div class="field"><label for="cusEmail">Email</label><input id="cusEmail" type="email" maxlength="120"></div>
+      <div class="field"><label for="cusPhone">Telepon</label><input id="cusPhone" maxlength="40"></div>
+    </div>
+    <div class="field"><label for="cusAddress">Alamat</label><input id="cusAddress" maxlength="200"></div>
+    <div class="field"><label for="cusCredit">Batas kredit (Rp, 0 = tanpa batas)</label><input id="cusCredit" type="number" min="0" step="1" value="0" inputmode="numeric"></div>
+    <div id="customerError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button class="btn btn-outline" type="button" data-close-dialog="customerDialog">Batal</button><button id="saveCustomerBtn" class="btn btn-primary" type="submit">Tambah pelanggan</button></div>
+  </form>
+</dialog>
+
+<dialog id="returnDialog" class="dialog-wide" aria-labelledby="returnDialogTitle">
+  <form id="returnForm" class="dialog-body" novalidate>
+    <div class="dialog-head"><div><p class="eyebrow">Penjualan</p><h2 id="returnDialogTitle">Catat retur / refund</h2><p class="sub">Qty tidak boleh melebihi yang terjual dikurangi retur sebelumnya.</p></div><button type="button" class="icon-btn dialog-close" data-close-dialog="returnDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="field"><label for="retOrder">Pesanan</label><select id="retOrder"></select></div>
+    <div id="retItems"></div>
+    <div class="field"><label for="retReason">Alasan</label><input id="retReason" maxlength="240"></div>
+    <label class="check-row"><input id="retRefund" type="checkbox"> Beri refund rupiah</label>
+    <div class="field"><label for="retRefundAmount">Nominal refund (Rp)</label><input id="retRefundAmount" type="number" min="0" step="1" value="0" inputmode="numeric"></div>
+    <label class="check-row"><input id="retRestock" type="checkbox" checked> Kembalikan stok (restok ke lokasi asal pesanan)</label>
+    <div id="returnError" class="alert" role="alert"></div>
+    <div class="dialog-actions"><button class="btn btn-outline" type="button" data-close-dialog="returnDialog">Batal</button><button id="saveReturnBtn" class="btn btn-primary" type="submit">Catat retur</button></div>
+  </form>
+</dialog>
+
+<dialog id="bizInfoDialog" aria-labelledby="bizInfoTitle">
+  <div class="dialog-body">
+    <div class="dialog-head"><div><p class="eyebrow">Bisnis</p><h2 id="bizInfoTitle">Info</h2></div><button type="button" class="icon-btn dialog-close" data-close-dialog="bizInfoDialog" aria-label="Tutup dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="bizInfoContent"></div>
+    <div class="dialog-actions"><button class="btn btn-outline" type="button" data-close-dialog="bizInfoDialog">Tutup</button></div>
+  </div>
+</dialog>
 <!-- ===== DIALOG HAPUS ===== -->
 <dialog id="deleteDialog" aria-labelledby="deleteTitle">
   <div class="dialog-body">

@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -40,6 +41,40 @@ func (s *Store) UpdateProfile(username, name string) (User, error) {
 		return User{}, err
 	}
 	return out, nil
+}
+
+// ChangePassword mengganti password pengguna setelah memverifikasi password lama.
+// Sesi lain milik pengguna dicabut (kecuali keepToken bila diberikan).
+// Mengembalikan ErrForbidden bila password lama salah.
+func (s *Store) ChangePassword(username, oldPassword, newPassword, keepToken string) error {
+	if len(newPassword) < 6 {
+		return fmt.Errorf("password minimal 6 karakter")
+	}
+	u, found, err := s.FindUser(username)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return ErrNotFound
+	}
+	if !verifyPassword(u, oldPassword) {
+		return ErrForbidden
+	}
+	hash, err := hashPassword(newPassword)
+	if err != nil {
+		return err
+	}
+	if _, err := s.db.Exec(`UPDATE users SET salt = '', hash = ? WHERE username = ?`, hash, username); err != nil {
+		return err
+	}
+	// Cabut semua sesi pengguna kecuali sesi yang sedang dipakai (keepToken).
+	if keepToken != "" {
+		keepHash := hashSessionToken(keepToken)
+		_, _ = s.db.Exec(`DELETE FROM sessions WHERE username = ? AND token_hash <> ?`, username, keepHash)
+	} else {
+		_ = s.RevokeUserSessions(username)
+	}
+	return nil
 }
 
 // CreateUser menambahkan pengguna baru dengan password ter-hash bcrypt.

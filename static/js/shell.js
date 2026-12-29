@@ -1,4 +1,4 @@
-/* ===== App shell: sidebar, navigation, role, stock health ===== */
+﻿/* ===== App shell: sidebar, navigation, role, stock health ===== */
 import { $, $$, initials, statusOf } from './util.js';
 
 const VIEW_META = {
@@ -7,6 +7,10 @@ const VIEW_META = {
   orders: { eyebrow: 'Penjualan', title: 'Pesanan' },
   users: { eyebrow: 'Akses', title: 'Pengguna' },
   activity: { eyebrow: 'Jejak audit', title: 'Aktivitas' },
+  locations: { eyebrow: 'Inventaris', title: 'Lokasi & Transfer' },
+  purchases: { eyebrow: 'Pengadaan', title: 'Pembelian' },
+  customers: { eyebrow: 'Penjualan', title: 'Pelanggan & Piutang' },
+  reports: { eyebrow: 'Keuangan', title: 'Laporan Laba-Rugi' },
   settings: { eyebrow: 'Preferensi', title: 'Pengaturan' }
 };
 
@@ -84,7 +88,7 @@ export function updateSidebarStats(products) {
   const pctEl = $('#sideStockPct');
   const fill = $('#sideStockFill');
   const label = $('#sideStockLabel');
-  if (pctEl) pctEl.textContent = total ? `${pct}%` : '—';
+  if (pctEl) pctEl.textContent = total ? `${pct}%` : 'â€”';
   if (fill) {
     fill.style.width = total ? `${pct}%` : '0%';
     fill.classList.toggle('is-low', total > 0 && pct < 50 && pct > 0);
@@ -92,7 +96,7 @@ export function updateSidebarStats(products) {
   }
   if (label) {
     label.textContent = total
-      ? (need === 0 ? `${ok} dari ${total} produk aman stok.` : `${ok} dari ${total} produk aman stok · ${need} perlu restok.`)
+      ? (need === 0 ? `${ok} dari ${total} produk aman stok.` : `${ok} dari ${total} produk aman stok Â· ${need} perlu restok.`)
       : 'Belum ada produk di katalog.';
   }
 
@@ -131,7 +135,7 @@ export function showView(view) {
   const title = $('#pageTitle');
   if (eyebrow) eyebrow.textContent = meta.eyebrow;
   if (title) title.textContent = meta.title;
-  document.title = `${meta.title} · Katalog Batik`;
+  document.title = `${meta.title} Â· Katalog Batik`;
   closeSidebar();
 }
 

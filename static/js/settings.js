@@ -1,4 +1,4 @@
-/* ===== Settings view: profile, theme handled by theme.js, local prefs ===== */
+﻿/* ===== Settings view: profile, theme handled by theme.js, local prefs ===== */
 import { api } from './api.js';
 import { state, resetPrefs } from './state.js';
 import { $, formatDateTime } from './util.js';
@@ -37,6 +37,74 @@ export function rememberLastLogin(username, when = new Date()) {
   }
 }
 
+function currentTenant() {
+  try { return localStorage.getItem('tenant') || 'default'; } catch { return 'default'; }
+}
+
+async function loadTenantList() {
+  const sel = $id('tenantSelect');
+  const cur = $id('tenantCurrent');
+  if (cur) cur.textContent = currentTenant();
+  if (!sel) return;
+  try {
+    const res = await api('/api/tenants');
+    const list = Array.isArray(res?.tenants) ? res.tenants : ['default'];
+    sel.innerHTML = list.map((t) => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
+    sel.value = currentTenant();
+  } catch {
+    sel.innerHTML = `<option value="${escapeHTML(currentTenant())}">${escapeHTML(currentTenant())}</option>`;
+  }
+}
+
+async function submitPassword(event) {
+  event.preventDefault();
+  if (busy) return;
+  setAlert('pwError', '');
+  const oldPass = $id('pwOld')?.value || '';
+  const nw = $id('pwNew')?.value || '';
+  const confirm = $id('pwConfirm')?.value || '';
+  if (nw.length < 6) { setAlert('pwError', 'Password baru minimal 6 karakter.'); $id('pwNew')?.focus(); return; }
+  if (nw !== confirm) { setAlert('pwError', 'Konfirmasi password baru tidak cocok.'); $id('pwConfirm')?.focus(); return; }
+  busy = true; setBusy($id('savePasswordBtn'), true);
+  try {
+    await api('/api/me/password', { method: 'PUT', body: { old_password: oldPass, new_password: nw } });
+    $id('pwOld').value = ''; $id('pwNew').value = ''; $id('pwConfirm').value = '';
+    toastSuccess('Password berhasil diganti. Sesi lain Anda telah dicabut.');
+  } catch (err) { setAlert('pwError', err?.message || 'Gagal mengganti password.'); }
+  finally { busy = false; setBusy($id('savePasswordBtn'), false); }
+}
+
+async function submitTenantCreate(event) {
+  event.preventDefault();
+  if (busy) return;
+  setAlert('tenantError', '');
+  const body = {
+    slug: ($id('tenantSlug')?.value || '').trim().toLowerCase(),
+    admin_username: ($id('tenantAdminUser')?.value || '').trim(),
+    admin_name: ($id('tenantAdminName')?.value || '').trim(),
+    admin_password: $id('tenantAdminPass')?.value || '',
+  };
+  if (!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(body.slug) || body.slug === 'default') { setAlert('tenantError', 'Slug tidak valid (2-40 karakter huruf kecil/angka/-/_).'); return; }
+  if (!body.admin_username) { setAlert('tenantError', 'Username admin wajib diisi.'); return; }
+  if (body.admin_password.length < 6) { setAlert('tenantError', 'Password admin minimal 6 karakter.'); return; }
+  busy = true; setBusy($id('createTenantBtn'), true);
+  try {
+    await api('/api/tenants', { method: 'POST', body });
+    await loadTenantList();
+    toastSuccess(`Tenant "${body.slug}" dibuat.`);
+  } catch (err) { setAlert('tenantError', err?.message || 'Gagal membuat tenant.'); }
+  finally { busy = false; setBusy($id('createTenantBtn'), false); }
+}
+
+function applyTenantChoice() {
+  const sel = $id('tenantSelect');
+  const next = sel?.value || 'default';
+  try { localStorage.setItem('tenant', next); } catch { /* abaikan */ }
+  const cur = $id('tenantCurrent');
+  if (cur) cur.textContent = next;
+  toastInfo(`Tenant aktif: ${next}. Muat ulang data…`);
+  handlers.refresh?.();
+}
 export function renderSettings() {
   const user = state.user;
   if (!user) return;
@@ -44,7 +112,7 @@ export function renderSettings() {
   const roleEl = $id('setRole');
   const nameEl = $id('setName');
   const lastEl = $id('lastLogin');
-  if (usernameEl) usernameEl.textContent = user.username || '—';
+  if (usernameEl) usernameEl.textContent = user.username || 'â€”';
   if (roleEl) {
     roleEl.textContent = user.role || 'user';
     roleEl.className = `tag ${user.role === 'admin' ? 'tag-admin' : 'tag-user'}`;
@@ -56,6 +124,7 @@ export function renderSettings() {
       : 'Belum ada catatan login sebelumnya';
   }
   setAlert('setError', '');
+  loadTenantList();
 }
 
 async function submitProfile(event) {
@@ -182,7 +251,7 @@ async function confirmRestore() {
     pendingRestore = null;
     $id('restoreDialog')?.close();
     try { sessionStorage.setItem(RESTORE_FLAG, '1'); } catch { /* abaikan */ }
-    toastSuccess('Backup dipulihkan. Memuat ulang data…');
+    toastSuccess('Backup dipulihkan. Memuat ulang dataâ€¦');
     setTimeout(() => location.reload(), 700);
   } catch (err) {
     setAlert('restoreError', err?.message || 'Gagal memulihkan backup.');
@@ -194,6 +263,9 @@ async function confirmRestore() {
 export function initSettings(nextHandlers = {}) {
   handlers = nextHandlers;
   $id('profileForm')?.addEventListener('submit', submitProfile);
+  $id('passwordForm')?.addEventListener('submit', submitPassword);
+  $id('tenantForm')?.addEventListener('submit', submitTenantCreate);
+  $id('tenantApplyBtn')?.addEventListener('click', applyTenantChoice);
   $id('backupBtn')?.addEventListener('click', downloadBackup);
   $id('restoreBtn')?.addEventListener('click', () => {
     if (state.user?.role !== 'admin') return;

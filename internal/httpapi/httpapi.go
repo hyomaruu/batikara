@@ -89,6 +89,7 @@ func (srv *Server) Handler() http.Handler {
 		mux.HandleFunc(prefix+"/api/login", srv.handleLogin)
 		mux.HandleFunc(prefix+"/api/csrf", srv.handleCSRF)
 		mux.HandleFunc(prefix+"/api/me", srv.handleMeDispatch)
+		mux.HandleFunc(prefix+"/api/me/password", srv.handleChangePassword)
 		mux.HandleFunc(prefix+"/api/data", srv.handleData)
 		mux.HandleFunc(prefix+"/api/logout", srv.handleLogout)
 		mux.HandleFunc(prefix+"/api/activity", srv.handleActivity)
@@ -125,7 +126,7 @@ func (srv *Server) Handler() http.Handler {
 	// Rute akar "/" di luar prefix: handleIndex terdaftar dua kali ("" dan "/api/v1"),
 	// keduanya menunjuk fungsi yang sama; mux Go 1.22+ menangani konflik dengan
 	// memprioritaskan pola yang lebih spesifik.
-	return srv.requestLogger(srv.csrfGuard(mux))
+	return srv.requestLogger(securityHeaders(srv.csrfGuard(mux)))
 }
 
 // csrfGuard mewajibkan header X-CSRF-Token yang cocok dengan sesi untuk semua

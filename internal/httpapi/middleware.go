@@ -53,6 +53,18 @@ func (r *statusRecorder) Flush() {
 	}
 }
 
+// securityHeaders menetapkan header hardening untuk semua respons.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'")
+		next.ServeHTTP(w, r)
+	})
+}
+
 // requestLogger adalah middleware: correlation ID per request, structured
 // access log (method/path/status/latency/bytes), dan pencatatan metrics.
 func (srv *Server) requestLogger(next http.Handler) http.Handler {

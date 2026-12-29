@@ -138,3 +138,12 @@ body.role-user #view-products .table-card table { min-width: 800px; }
   #productGrid { display: none !important; }
   a[href]::after { content: none !important; }
 }
+
+/* Bisnis: baris dinamis transfer/PO & retur */
+.tr-row,.po-row{display:flex;gap:.5rem;align-items:center;margin:.35rem 0}
+.tr-row select,.po-row select{flex:1}
+.ret-row{display:flex;gap:.5rem;align-items:center;margin:.35rem 0}
+.ret-row span{flex:1}
+.section-title{margin:1.25rem 0 .5rem;font-size:1rem}
+.check-row{display:flex;gap:.5rem;align-items:center;margin:.5rem 0}
+
