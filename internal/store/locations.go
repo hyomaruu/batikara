@@ -258,6 +258,11 @@ func (s *Store) TransferStock(in TransferInput, actor string) (Transfer, error) 
 	if err != nil {
 		return Transfer{}, err
 	}
+	for _, it := range out.Items {
+		if p, ferr := s.FindProduct(it.ProductID); ferr == nil {
+			s.NotifyStock(StockEvent{ProductID: it.ProductID, Stock: p.Stock, Type: "transfer", Note: out.Code})
+		}
+	}
 	return out, nil
 }
 

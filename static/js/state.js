@@ -1,7 +1,7 @@
-/* ===== Client state ===== */
+﻿/* ===== Client state ===== */
 const PREFS_KEY = 'kb-prefs';
 const SORT_KEYS = ['name', 'category', 'motif', 'price', 'stock', 'value', 'updated_at'];
-const PAGE_SIZES = [5, 10, 25];
+const PAGE_SIZES = [5, 10, 25, 50, 100];
 
 export const state = {
   user: null,
@@ -34,7 +34,7 @@ export function loadPrefs() {
     if (prefs && PAGE_SIZES.includes(Number(prefs.pageSize))) state.pageSize = Number(prefs.pageSize);
     if (prefs && (prefs.display === 'table' || prefs.display === 'grid')) state.display = prefs.display;
   } catch {
-    /* localStorage tidak tersedia — pakai bawaan */
+    /* localStorage tidak tersedia â€” pakai bawaan */
   }
 }
 

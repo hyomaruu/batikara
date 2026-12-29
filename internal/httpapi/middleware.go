@@ -43,6 +43,16 @@ func (r *statusRecorder) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// Flush meneruskan flush ke writer asli agar SSE streaming bekerja melalui middleware.
+func (r *statusRecorder) Flush() {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
 // requestLogger adalah middleware: correlation ID per request, structured
 // access log (method/path/status/latency/bytes), dan pencatatan metrics.
 func (srv *Server) requestLogger(next http.Handler) http.Handler {

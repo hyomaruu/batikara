@@ -26,6 +26,7 @@ type Store struct {
 	db       *sql.DB
 	dbPath   string
 	jsonPath string
+	hub      *stockHub
 }
 
 // New membuka database SQLite di sebelah file JSON lama.
@@ -63,6 +64,7 @@ func New(path string) (*Store, error) {
 		db:       db,
 		dbPath:   dbPath,
 		jsonPath: jsonPath,
+		hub:      newStockHub(),
 	}
 	if err := s.migrate(); err != nil {
 		return fail(err)

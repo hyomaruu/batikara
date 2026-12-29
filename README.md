@@ -23,6 +23,12 @@ Aplikasi web katalog/inventaris batik berbasis Go (hanya stdlib + SQLite) dengan
 - **Multi-tenant (DB per tenant)** — header `X-Tenant-Id` memilih database tenant (`tenants/<slug>/`); tanpa header = tenant default (file lama tetap berlaku). Buat tenant via `POST /api/tenants` (izin `tenant.manage`); frontend mengirim header dari `localStorage.tenant`. Data antar-tenant terisolasi penuh.
 - **Backup & restore** â€” ekspor backup JSON (`/api/backup`) dan restore terkonfirmasi (`/api/restore`); data lama disalin ke `data.json.pre-restore.bak` sebelum ditimpa.
 
+- **Router SPA + deep link** — hash router (`#/products?q=&status=&page=`, `#/products/{id}`, `#/orders/{id}`); filter produk tersinkron ke hash (replace), navigasi view memakai push; back/forward bekerja.
+- **Realtime stok (SSE)** — `GET /api/events` memancarkan event `stock` pada setiap perubahan stok (produk/order/transfer/PO/retur); UI memperbarui angka stok tanpa reload penuh, produk asing memicu refresh data. Reconnect otomatis dengan backoff.
+- **Pagination server-side** — daftar produk dimuat per halaman dari `/api/products` (search/filter/sort/page di server); opsi 5/10/25/50/100 per halaman.
+- **Tabel virtualized** — untuk halaman besar (≥50) hanya jendela baris di sekitar posisi gulir yang dirender (DOM tetap kecil).
+- **Optimistic UI** — simpan produk & sesuaikan stok menerapkan perubahan lokal lebih dulu dan rollback otomatis bila server menolak.
+- **Offline draft** — isi dialog tambah/ubah produk tersimpan otomatis di localStorage dan dipulihkan saat dialog dibuka lagi; dibersihkan setelah simpan sukses. (Draft order sudah tersedia sebelumnya.)
 ## Menjalankan
 
 Persyaratan: Go â‰¥ 1.27 (lihat `go.mod`). Tidak butuh `gcc`/`CGO` â€” driver SQLite `modernc.org/sqlite` murni Go.
@@ -133,5 +139,6 @@ Image distroless multi-stage; data (SQLite) di volume `/app`. Healthcheck memaka
 
 - Repo dan contoh ini ditujukan untuk pengembangan lokal: login demo, cookie tanpa `Secure` (HTTP), tanpa rate-limit jaringan/proxy. Untuk produksi tambahkan HTTPS, ganti kredensial demo, dan letakkan di belakang reverse proxy.
 - Backup JSON berisi hash password pengguna â€” simpan dengan aman.
+
 
 

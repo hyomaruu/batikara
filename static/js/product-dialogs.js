@@ -17,6 +17,33 @@ let restockProductId = null;
 let productBusy = false;
 let restockBusy = false;
 
+const PRODUCT_DRAFT_KEY = 'kb-product-draft';
+const PRODUCT_FIELDS = ['pSku', 'pName', 'pMotif', 'pCategory', 'pMaterial', 'pOrigin', 'pSupplier', 'pDescription', 'pPrice', 'pCost', 'pStock', 'pMinStock'];
+
+function readProductDraft() {
+  try {
+    const raw = localStorage.getItem(PRODUCT_DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (!d || typeof d !== 'object' || !d.values) return null;
+    return d;
+  } catch { return null; }
+}
+
+function saveProductDraft() {
+  try {
+    const values = {};
+    for (const id of PRODUCT_FIELDS) values[id] = $id(id)?.value ?? '';
+    const hasContent = PRODUCT_FIELDS.some((id) => String(values[id] || '').trim() !== '' && String(values[id]) !== '0');
+    if (!hasContent) { localStorage.removeItem(PRODUCT_DRAFT_KEY); return; }
+    localStorage.setItem(PRODUCT_DRAFT_KEY, JSON.stringify({ editingId, values, savedAt: Date.now() }));
+  } catch { /* abaikan */ }
+}
+
+function clearProductDraft() {
+  try { localStorage.removeItem(PRODUCT_DRAFT_KEY); } catch { /* abaikan */ }
+}
+
 const $id = (id) => document.getElementById(id);
 
 /* ---------- Add / edit product ---------- */
@@ -70,6 +97,14 @@ export function openProductForm(id = null) {
   for (const [key, value] of Object.entries(values)) {
     const el = $id(key);
     if (el) el.value = value;
+  }
+  // Pulihkan draft offline bila untuk produk yang sama (atau produk baru).
+  const draft = readProductDraft();
+  if (draft && (draft.editingId ?? null) === (p ? p.id : null)) {
+    for (const id of PRODUCT_FIELDS) {
+      const el = $id(id);
+      if (el && draft.values[id] != null) el.value = draft.values[id];
+    }
   }
   const sku = $id('pSku');
   if (sku) sku.placeholder = p ? '' : 'Otomatis jika kosong';
@@ -128,11 +163,26 @@ async function submitProduct(event) {
   const btn = $id('saveProductBtn');
   productBusy = true;
   setBusy(btn, true);
+  // Optimistic UI: terapkan perubahan ke state lokal lebih dulu, rollback bila server menolak.
+  const snapshot = state.products.map((p) => ({ ...p }));
+  const optimisticId = wasEdit ? productId : -Date.now();
+  const optimisticProduct = {
+    id: optimisticId,
+    sku: payload.sku, name: payload.name, motif: payload.motif, category: payload.category,
+    material: payload.material, origin: payload.origin, supplier: payload.supplier,
+    description: payload.description, price: payload.price, cost: payload.cost,
+    stock: payload.stock, min_stock: payload.min_stock, version: payload.version || 1,
+  };
+  const idxOpt = state.products.findIndex((p) => Number(p.id) === Number(optimisticId));
+  if (idxOpt >= 0) state.products[idxOpt] = { ...state.products[idxOpt], ...optimisticProduct };
+  else state.products.unshift(optimisticProduct);
+  handlers.renderProducts?.();
   try {
     const saved = await api(wasEdit ? `/api/products/${productId}` : '/api/products', {
       method: wasEdit ? 'PUT' : 'POST',
       body: payload
     });
+    clearProductDraft();
     if (dialog?.open) dialog.close();
     if (!wasEdit) {
       handlers.resetFiltersAfterCreate?.();
@@ -143,6 +193,8 @@ async function submitProduct(event) {
       ? `Produk "${saved?.name || payload.name}" diperbarui.`
       : `Produk "${saved?.name || payload.name}" ditambahkan.`);
   } catch (err) {
+    state.products = snapshot;
+    handlers.renderProducts?.();
     setAlert('dialogError', err.message || 'Gagal menyimpan produk.');
   } finally {
     productBusy = false;
@@ -246,6 +298,13 @@ async function submitRestock(event) {
   const btn = $id('saveRestockBtn');
   restockBusy = true;
   setBusy(btn, true);
+  // Optimistic UI: terapkan stok baru lokal lebih dulu, rollback bila ditolak.
+  const beforeStock = Number(calc.p.stock) || 0;
+  const idx = state.products.findIndex((x) => Number(x.id) === Number(calc.p.id));
+  if (idx >= 0) {
+    state.products[idx] = { ...state.products[idx], stock: calc.after };
+    handlers.renderProducts?.();
+  }
   try {
     const updated = await api(`/api/products/${calc.p.id}/stock`, {
       method: 'POST',
@@ -255,6 +314,10 @@ async function submitRestock(event) {
     await handlers.refresh?.();
     toastSuccess(`Stok "${updated?.name || calc.p.name}" kini ${formatNumber(updated?.stock ?? calc.after)} unit.`);
   } catch (err) {
+    if (idx >= 0) {
+      state.products[idx] = { ...state.products[idx], stock: beforeStock };
+      handlers.renderProducts?.();
+    }
     setAlert('restockError', err.message || 'Gagal menyimpan perubahan stok.');
   } finally {
     restockBusy = false;
@@ -342,6 +405,12 @@ export function initProductDialogs(nextHandlers = {}) {
   $id('productForm')?.addEventListener('submit', submitProduct);
   $id('cancelProductBtn')?.addEventListener('click', () => $id('productDialog')?.close());
   ['pPrice', 'pCost', 'pStock'].forEach((id) => $id(id)?.addEventListener('input', updateProductMarginPreview));
+  // Offline draft: simpan perubahan isi dialog produk (debounce sederhana via rAF).
+  let draftRaf = 0;
+  $id('productForm')?.addEventListener('input', () => {
+    cancelAnimationFrame(draftRaf);
+    draftRaf = requestAnimationFrame(saveProductDraft);
+  });
   $id('productDialog')?.addEventListener('close', () => {
     editingId = null;
     setAlert('dialogError', '');

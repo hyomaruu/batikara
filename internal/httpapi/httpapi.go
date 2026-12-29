@@ -104,6 +104,7 @@ func (srv *Server) Handler() http.Handler {
 		mux.HandleFunc(prefix+"/api/roles", srv.handleRolesDispatch)
 		mux.HandleFunc(prefix+"/api/roles/", srv.handleRoleItem)
 		mux.HandleFunc(prefix+"/api/jobs", srv.handleJobsDispatch)
+		mux.HandleFunc(prefix+"/api/events", srv.handleStockEvents)
 		mux.HandleFunc(prefix+"/api/locations", srv.handleLocationsDispatch)
 		mux.HandleFunc(prefix+"/api/transfers", srv.handleTransfersDispatch)
 		mux.HandleFunc(prefix+"/api/suppliers", srv.handleSuppliersDispatch)

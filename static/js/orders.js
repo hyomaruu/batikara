@@ -1,4 +1,4 @@
-/* ===== Orders view: daftar pesanan, pembuatan pesanan, detail, transisi status ===== */
+﻿/* ===== Orders view: daftar pesanan, pembuatan pesanan, detail, transisi status ===== */
 import { api } from './api.js';
 import { state } from './state.js';
 import { $, $$, escapeHTML, icon, formatIDR, formatDateTime, debounce } from './util.js';
@@ -194,8 +194,8 @@ export function renderOrders() {
           : '';
         const detailBtn = `<button type="button" class="text-btn" data-order-detail="${o.id}">Detail</button>`;
         return `<tr data-order-row="${o.id}">
-          <td class="mono">${escapeHTML(o.code || '—')}</td>
-          <td><strong>${escapeHTML(o.customer || '—')}</strong>${o.note ? `<small class="cell-sub">${escapeHTML(o.note)}</small>` : ''}</td>
+          <td class="mono">${escapeHTML(o.code || 'â€”')}</td>
+          <td><strong>${escapeHTML(o.customer || 'â€”')}</strong>${o.note ? `<small class="cell-sub">${escapeHTML(o.note)}</small>` : ''}</td>
           <td><span class="cell-sub">${itemText} <span class="tab-count">${items.reduce((s, i) => s + (Number(i.qty) || 0), 0)} item</span></span></td>
           <td class="num"><strong>${escapeHTML(formatIDR(o.total))}</strong></td>
           <td><span class="${info.cls}">${escapeHTML(info.label)}</span></td>
@@ -222,10 +222,10 @@ function availableProducts() {
 }
 
 function productOptions(selectedId) {
-  const opts = ['<option value="">— Pilih produk —</option>'];
+  const opts = ['<option value="">â€” Pilih produk â€”</option>'];
   for (const p of availableProducts()) {
     const sel = Number(p.id) === Number(selectedId) ? ' selected' : '';
-    opts.push(`<option value="${p.id}"${sel}>${escapeHTML(p.name)} · ${escapeHTML(p.sku || '—')} · stok ${Number(p.stock) || 0} · ${escapeHTML(formatIDR(p.price))}</option>`);
+    opts.push(`<option value="${p.id}"${sel}>${escapeHTML(p.name)} Â· ${escapeHTML(p.sku || 'â€”')} Â· stok ${Number(p.stock) || 0} Â· ${escapeHTML(formatIDR(p.price))}</option>`);
   }
   return opts.join('');
 }
@@ -238,7 +238,7 @@ function addOrderItemRow(productId = '', qty = 1) {
   row.innerHTML = `
     <div class="field grow"><label class="sr-only">Produk</label><select class="order-item-product">${productOptions(productId)}</select></div>
     <div class="field order-item-qty"><label class="sr-only">Jumlah</label><input type="number" class="order-item-qty-input" min="1" step="1" inputmode="numeric" value="${qty}"></div>
-    <div class="order-item-subtotal mono">—</div>
+    <div class="order-item-subtotal mono">â€”</div>
     <button type="button" class="icon-btn order-item-remove" title="Hapus item" aria-label="Hapus item">${icon('trash', 16)}</button>`;
   wrap.appendChild(row);
   updateOrderPreview();
@@ -253,7 +253,7 @@ function orderItemsTotal() {
     const qty = Math.max(0, Math.trunc(Number(qtyInput?.value) || 0));
     const subtotal = product ? (Number(product.price) || 0) * qty : 0;
     const subtotalEl = row.querySelector('.order-item-subtotal');
-    if (subtotalEl) subtotalEl.textContent = product ? formatIDR(subtotal) : '—';
+    if (subtotalEl) subtotalEl.textContent = product ? formatIDR(subtotal) : 'â€”';
     total += subtotal;
   });
   return total;
@@ -372,18 +372,18 @@ function findOrder(id) {
 
 function openOrderDetail(id) {
   const order = findOrder(id);
-  if (!order) return;
+  if (!order) return false;
   detailOrderId = order.id;
 
   const dialog = $id('orderDetailDialog');
   const content = $id('orderDetailContent');
   const title = $id('orderDetailTitle');
   if (!dialog || !content) return;
-  if (title) title.textContent = `${order.code || 'Pesanan'} · ${order.customer || ''}`;
+  if (title) title.textContent = `${order.code || 'Pesanan'} Â· ${order.customer || ''}`;
 
   const info = orderStatusInfo(order.status);
   const rows = (order.items || []).map((i) => `<tr>
-    <td><strong>${escapeHTML(i.product_name)}</strong><small class="cell-sub mono">${escapeHTML(i.sku || '—')}</small></td>
+    <td><strong>${escapeHTML(i.product_name)}</strong><small class="cell-sub mono">${escapeHTML(i.sku || 'â€”')}</small></td>
     <td class="num">${escapeHTML(formatIDR(i.price))}</td>
     <td class="num">${Number(i.qty) || 0}</td>
     <td class="num">${escapeHTML(formatIDR(i.subtotal))}</td>
@@ -391,9 +391,9 @@ function openOrderDetail(id) {
 
   content.innerHTML = `
     <div class="setting-row"><span class="setting-k">Status</span><span class="${info.cls}">${escapeHTML(info.label)}</span></div>
-    <div class="setting-row"><span class="setting-k">Pelanggan</span><span>${escapeHTML(order.customer || '—')}</span></div>
+    <div class="setting-row"><span class="setting-k">Pelanggan</span><span>${escapeHTML(order.customer || 'â€”')}</span></div>
     ${order.note ? `<div class="setting-row"><span class="setting-k">Catatan</span><span>${escapeHTML(order.note)}</span></div>` : ''}
-    <div class="setting-row"><span class="setting-k">Dibuat oleh</span><span>${escapeHTML(order.created_by || '—')} · ${escapeHTML(formatDateTime(order.created_at))}</span></div>
+    <div class="setting-row"><span class="setting-k">Dibuat oleh</span><span>${escapeHTML(order.created_by || 'â€”')} Â· ${escapeHTML(formatDateTime(order.created_at))}</span></div>
     <div class="setting-row"><span class="setting-k">Terakhir diubah</span><span>${escapeHTML(formatDateTime(order.updated_at))}</span></div>
     <div class="table-scroll order-detail-table">
       <table><thead><tr><th>Produk</th><th class="num">Harga</th><th class="num">Jumlah</th><th class="num">Subtotal</th></tr></thead><tbody>${rows}</tbody></table>
@@ -408,6 +408,12 @@ function openOrderDetail(id) {
   if (cancelBtn) cancelBtn.classList.toggle('hidden', !(isPending && admin));
 
   if (!dialog.open) dialog.showModal();
+  return true;
+}
+
+// openOrderDetailById membuka detail pesanan dari deep link (#/orders/{id}).
+export function openOrderDetailById(id) {
+  return openOrderDetail(id);
 }
 
 /* ---------- Transisi status ---------- */

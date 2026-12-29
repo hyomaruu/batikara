@@ -217,6 +217,14 @@ func (s *Store) CreateOrderIdempotent(in OrderInput, actor string) (Order, bool,
 	if err != nil {
 		return Order{}, false, err
 	}
+	if !replayed {
+		// Stok tiap item berubah; beri tahu subscriber SSE dengan stok terkini dari DB.
+		for _, item := range out.Items {
+			if p, ferr := s.FindProduct(item.ProductID); ferr == nil {
+				s.NotifyStock(StockEvent{ProductID: item.ProductID, Stock: p.Stock, Type: "out", Note: out.Code})
+			}
+		}
+	}
 	return out, replayed, nil
 }
 
@@ -311,6 +319,13 @@ func (s *Store) UpdateOrderStatusVersioned(id int, status, actor string, expecte
 	})
 	if err != nil {
 		return Order{}, err
+	}
+	if out.Status == OrderCancelled {
+		for _, item := range out.Items {
+			if p, ferr := s.FindProduct(item.ProductID); ferr == nil {
+				s.NotifyStock(StockEvent{ProductID: item.ProductID, Stock: p.Stock, Type: "in", Note: "Batal " + out.Code})
+			}
+		}
 	}
 	return out, nil
 }

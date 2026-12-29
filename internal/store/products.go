@@ -11,6 +11,11 @@ func (s *Store) Products() ([]Product, error) {
 	return queryProducts(s.db)
 }
 
+// FindProduct mengambil satu produk berdasarkan ID.
+func (s *Store) FindProduct(id int) (Product, error) {
+	return getProduct(s.db, id)
+}
+
 // ProductQuery adalah parameter kueri untuk GET /api/products.
 type ProductQuery struct {
 	Search   string // cocokkan nama/SKU/motif/kategori/supplier/asal (case-insensitive)
@@ -236,6 +241,9 @@ func (s *Store) CreateProduct(in ProductInput, actor string) (Product, error) {
 	if err != nil {
 		return Product{}, err
 	}
+	if out.ID > 0 {
+		s.NotifyStock(StockEvent{ProductID: out.ID, Stock: out.Stock, Type: "adjust", Note: "product"})
+	}
 	return out, nil
 }
 
@@ -318,6 +326,9 @@ func (s *Store) UpdateProduct(id int, in ProductInput, actor string) (Product, e
 	if err != nil {
 		return Product{}, err
 	}
+	if out.ID > 0 {
+		s.NotifyStock(StockEvent{ProductID: out.ID, Stock: out.Stock, Type: "adjust", Note: "product"})
+	}
 	return out, nil
 }
 
@@ -381,6 +392,9 @@ func (s *Store) AdjustStockVersioned(id, delta int, note, actor string, expected
 	})
 	if err != nil {
 		return Product{}, err
+	}
+	if out.ID > 0 {
+		s.NotifyStock(StockEvent{ProductID: out.ID, Stock: out.Stock, Type: "adjust", Note: "product"})
 	}
 	return out, nil
 }

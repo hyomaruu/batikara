@@ -1,4 +1,4 @@
-/* ===== App orchestration: auth lifecycle, data loading, navigation, shortcuts ===== */
+﻿/* ===== App orchestration: auth lifecycle, data loading, navigation, shortcuts ===== */
 import { api } from './api.js';
 import { state } from './state.js';
 import { $, $$, statusOf } from './util.js';
@@ -11,6 +11,7 @@ import { initOverview, renderOverview, openLowDialog } from './overview.js';
 import { initProducts, renderProducts, resetFiltersUI } from './products.js';
 import { openImportDialog } from './product-import.js';
 import { openProductForm, openRestock, openProductDetail } from './product-dialogs.js';
+import { openOrderDetailById } from './orders.js';
 import { exportProductsCSV, todayStamp } from './product-helpers.js';
 import { initUsers, renderUsers } from './users.js';
 import { initOrders, renderOrders, loadOrders, cancelOrderViaDelete } from './orders.js';
@@ -19,6 +20,8 @@ import {
   initSettings, renderSettings, readLastLogin, rememberLastLogin
 } from './settings.js';
 import { initPalette, openPalette } from './palette.js';
+import { initRouter, parseHash, setRouteHash, pushRouteHash } from './router.js';
+import { initStockEvents } from './stock-events.js';
 import { initReorder, openReorderDialog, refreshReorderReport, getReorderReport } from './reorder.js';
 import { initDeleteDialog, openDeleteDialog } from './delete-dialog.js';
 import { toastSuccess, toastError, toastInfo } from './toast.js';
@@ -65,7 +68,69 @@ async function refreshData() {
 }
 
 /* ---------- Navigation ---------- */
-function navigate(view) {
+function applyStockEvent(ev) {
+  if (!state.user) return;
+  const pid = Number(ev?.product_id);
+  const stock = Number(ev?.stock);
+  if (!Number.isInteger(pid) || !Number.isFinite(stock)) return;
+  const idx = state.products.findIndex((p) => Number(p.id) === pid);
+  if (idx < 0) {
+    // Produk baru/asing: muat ulang data agar daftar akurat.
+    refreshData();
+    return;
+  }
+  state.products[idx] = { ...state.products[idx], stock };
+  updateSidebarStats(state.products);
+  if (state.view === 'products') renderProducts();
+  else if (state.view === 'overview') renderOverview();
+}
+
+function applyHashRoute(route) {
+  if (!state.user) return;
+  const { view, segments, params } = route;
+  if (view === 'products') {
+    state.filters.query = params.get('q') || '';
+    state.filters.category = params.get('category') || '';
+    state.filters.motif = params.get('motif') || '';
+    state.filters.status = params.get('status') || '';
+    const page = Number(params.get('page'));
+    if (Number.isInteger(page) && page > 0) state.page = page;
+    navigate('products', { push: false });
+    // Deep link produk: #/products/{id}
+    const pid = Number(segments[1]);
+    if (Number.isInteger(pid) && pid > 0) {
+      requestAnimationFrame(() => openProductDetail(pid));
+    }
+    return;
+  }
+  if (view === 'orders' && segments[1]) {
+    navigate('orders', { push: false });
+    const oid = Number(segments[1]);
+    if (Number.isInteger(oid) && oid > 0) {
+      // orders dimuat asinkron; coba segera dan sekali lagi setelah load.
+      requestAnimationFrame(() => {
+        if (!openOrderDetailById(oid)) {
+          loadOrders().then(() => openOrderDetailById(oid));
+        }
+      });
+    }
+    return;
+  }
+  navigate(view, { push: false });
+}
+
+function routeParamsFor(view) {
+  if (view !== 'products') return {};
+  const params = {};
+  if (state.filters.query) params.q = state.filters.query;
+  if (state.filters.category) params.category = state.filters.category;
+  if (state.filters.motif) params.motif = state.filters.motif;
+  if (state.filters.status) params.status = state.filters.status;
+  if (state.page > 1) params.page = String(state.page);
+  return params;
+}
+
+function navigate(view, { push = true } = {}) {
   if (!state.user) return;
   const allowed = ['overview', 'products', 'orders', 'users', 'activity', 'settings'];
   let next = allowed.includes(view) ? view : 'overview';
@@ -75,6 +140,10 @@ function navigate(view) {
   }
   state.view = next;
   showView(next);
+  if (push) {
+    if (next === 'products') setRouteHash(next, routeParamsFor(next));
+    else pushRouteHash(next);
+  }
   if (next === 'overview') renderOverview();
   else if (next === 'products') renderProducts();
   else if (next === 'orders') {
@@ -108,7 +177,7 @@ function exitToLogin() {
   $('#loginView')?.classList.remove('hidden');
   document.body.classList.remove('role-user');
   delete document.body.dataset.role;
-  document.title = 'Katalog Batik — Ruang Kerja Inventaris';
+  document.title = 'Katalog Batik â€” Ruang Kerja Inventaris';
 }
 
 function handleUnauthorized() {
@@ -140,6 +209,7 @@ async function enterApp(user) {
   renderSettings();
   showView('overview');
   await refreshData();
+  applyHashRoute(parseHash());
 }
 
 async function handleLogin(user, { fromLogin = false } = {}) {
@@ -382,6 +452,11 @@ export async function initApp() {
   });
   initDeleteDialog(performDelete);
   bindGlobalUi();
+  initRouter((route) => applyHashRoute(route));
+  initStockEvents({
+    onStock: (ev) => applyStockEvent(ev),
+    refresh: refreshData,
+  });
 
   try {
     const me = await api('/api/me', { auth: false });

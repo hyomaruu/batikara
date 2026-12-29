@@ -258,6 +258,11 @@ func (s *Store) ReceivePurchaseOrder(id int, actor string) (PurchaseOrder, error
 	if err != nil {
 		return PurchaseOrder{}, err
 	}
+	for _, it := range out.Items {
+		if p, ferr := s.FindProduct(it.ProductID); ferr == nil {
+			s.NotifyStock(StockEvent{ProductID: it.ProductID, Stock: p.Stock, Type: "in", Note: out.Code})
+		}
+	}
 	return out, nil
 }
 
@@ -521,6 +526,13 @@ func (s *Store) CreateReturn(in ReturnInput, actor string) (ReturnRecord, error)
 	})
 	if err != nil {
 		return ReturnRecord{}, err
+	}
+	if out.Restock {
+		for _, it := range out.Items {
+			if p, ferr := s.FindProduct(it.ProductID); ferr == nil {
+				s.NotifyStock(StockEvent{ProductID: it.ProductID, Stock: p.Stock, Type: "in", Note: out.Code})
+			}
+		}
 	}
 	return out, nil
 }

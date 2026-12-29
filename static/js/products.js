@@ -1,4 +1,5 @@
-/* ===== Products view: filters, sorting, pagination, export ===== */
+﻿/* ===== Products view: filters, sorting, pagination, export ===== */
+import { api } from './api.js';
 import { state, savePrefs } from './state.js';
 import { $, $$, escapeHTML, debounce } from './util.js';
 import {
@@ -17,6 +18,8 @@ import {
 
 let handlers = {};
 let visibleIds = [];
+let pageSeq = 0;
+let virtScrollTop = 0;
 
 const DEFAULT_MOTIFS = ['Kawung', 'Parang', 'Mega Mendung', 'Truntum', 'Sekar Jagad', 'Watu Pecah', 'Ceplok'];
 const DEFAULT_ORIGINS = ['Solo', 'Yogyakarta', 'Pekalongan', 'Cirebon'];
@@ -119,6 +122,54 @@ export function getFilteredProducts() {
   return sortProducts(applyStatus(baseProducts(), state.filters.status));
 }
 
+// --- Pagination server-side ---
+// loadProductPage mengambil satu halaman dari /api/products (search/filter/sort/page
+// dihitung server) lalu me-render. renderProducts() tetap sinkron dan memakai
+// halaman server ini bila tersedia; bila gagal, ia turun ke filter lokal.
+export async function loadProductPage() {
+  const seq = ++pageSeq;
+  const f = state.filters;
+  const qs = new URLSearchParams();
+  if (f.query) qs.set('search', f.query);
+  if (f.category) qs.set('category', f.category);
+  if (f.motif) qs.set('motif', f.motif);
+  if (f.status) qs.set('status', f.status);
+  qs.set('sort', state.sort.key);
+  qs.set('dir', state.sort.dir);
+  qs.set('page', String(state.page));
+  qs.set('page_size', String(state.pageSize));
+  try {
+    const res = await api(`/api/products?${qs.toString()}`);
+    if (seq !== pageSeq || !res || !Array.isArray(res.products)) {
+      renderProducts();
+      return;
+    }
+    // Terapkan filter harga lokal (server tidak mengenalnya) sebagai penyaring tambahan
+    // hanya atas halaman ini â€” bila aktif, total server tidak akurat sehingga kembali ke lokal.
+    if (f.priceMin || f.priceMax) {
+      state.serverPage = null;
+      renderProducts();
+      return;
+    }
+    state.serverPage = res;
+    state.page = Number(res.page) || state.page;
+    // Gabungkan halaman ke cache lokal agar detail/edit tetap menemukan produk.
+    const byId = new Map(state.products.map((p) => [Number(p.id), p]));
+    for (const p of res.products) byId.set(Number(p.id), p);
+    state.products = [...byId.values()];
+    renderProducts();
+  } catch {
+    state.serverPage = null;
+    renderProducts();
+  }
+}
+
+function serverPageMatches() {
+  const sp = state.serverPage;
+  if (!sp || !Array.isArray(sp.products)) return false;
+  return Number(sp.page) === state.page && Number(sp.page_size) === state.pageSize;
+}
+
 function resetFiltersState() {
   state.filters = { query: '', category: '', motif: '', status: '', priceMin: '', priceMax: '' };
   state.page = 1;
@@ -213,21 +264,54 @@ export function renderProducts() {
     th.setAttribute('aria-sort', active ? (state.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
   });
 
-  const filtered = sortProducts(applyStatus(base, activeStatus));
+  const useServer = serverPageMatches() && !state.filters.priceMin && !state.filters.priceMax;
+  let filtered;
+  let pageItems;
+  let totalPages;
+  let totalItems;
+  if (useServer) {
+    const sp = state.serverPage;
+    totalItems = Number(sp.total) || 0;
+    totalPages = Math.max(1, Number(sp.total_pages) || 1);
+    state.page = Math.min(Math.max(1, state.page), totalPages);
+    pageItems = sp.products;
+    filtered = sp.products; // khusus label hitungan server di bawah
+  } else {
+    filtered = sortProducts(applyStatus(base, activeStatus));
+    totalItems = filtered.length;
+    const pageSize = state.pageSize;
+    totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    state.page = Math.min(Math.max(1, state.page), totalPages);
+    const start = (state.page - 1) * pageSize;
+    pageItems = filtered.slice(start, start + pageSize);
+  }
   const pageSize = state.pageSize;
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  state.page = Math.min(Math.max(1, state.page), totalPages);
   const start = (state.page - 1) * pageSize;
-  const pageItems = filtered.slice(start, start + pageSize);
   visibleIds = pageItems.map((p) => p.id);
   const admin = state.user?.role === 'admin';
   const empty = emptyProductsHTML(admin, state.products.length > 0);
 
   const tbody = $('#productBody');
   if (tbody) {
-    tbody.innerHTML = pageItems.length
-      ? pageItems.map((p) => productRowHTML(p, admin, state.selected.has(p.id))).join('')
-      : `<tr><td colspan="${admin ? 9 : 8}">${empty}</td></tr>`;
+    // Virtualisasi ringan: bila satu halaman besar (>=50), render hanya jendela
+    // baris di sekitar posisi scroll container agar DOM tetap kecil.
+    const useVirtual = pageItems.length >= 50 && state.display !== 'grid';
+    if (useVirtual) {
+      const rowH = 44;
+      const viewport = 480;
+      const first = Math.max(0, Math.floor(virtScrollTop / rowH) - 5);
+      const win = pageItems.slice(first, first + 40);
+      const topPad = first * rowH;
+      const bottomPad = Math.max(0, (pageItems.length - first - win.length) * rowH);
+      tbody.innerHTML = (topPad ? `<tr aria-hidden="true"><td colspan="${admin ? 9 : 8}" style="height:${topPad}px;padding:0;border:0"></td></tr>` : '')
+        + win.map((p) => productRowHTML(p, admin, state.selected.has(p.id))).join('')
+        + (bottomPad ? `<tr aria-hidden="true"><td colspan="${admin ? 9 : 8}" style="height:${bottomPad}px;padding:0;border:0"></td></tr>` : '');
+      void viewport;
+    } else {
+      tbody.innerHTML = pageItems.length
+        ? pageItems.map((p) => productRowHTML(p, admin, state.selected.has(p.id))).join('')
+        : `<tr><td colspan="${admin ? 9 : 8}">${empty}</td></tr>`;
+    }
   }
   const grid = $('#productGrid');
   if (grid) {
@@ -249,11 +333,11 @@ export function renderProducts() {
 
   const rowCount = $('#rowCount');
   if (rowCount) {
-    if (!filtered.length) rowCount.textContent = 'Tidak ada produk yang ditampilkan';
+    if (!totalItems) rowCount.textContent = 'Tidak ada produk yang ditampilkan';
     else {
       const end = start + pageItems.length;
-      const extra = filtered.length !== state.products.length ? ` · dari ${state.products.length} total produk` : '';
-      rowCount.textContent = `Menampilkan ${start + 1}–${end} dari ${filtered.length} produk${extra}`;
+      const extra = totalItems !== state.products.length ? ` Â· dari ${state.products.length} total produk` : '';
+      rowCount.textContent = `Menampilkan ${start + 1}â€“${end} dari ${totalItems} produk${extra}`;
     }
   }
   const pageInfo = $('#pageInfo');
@@ -288,7 +372,8 @@ export function initProducts(nextHandlers = {}) {
 
   initProductDialogs({
     refresh: handlers.refresh,
-    resetFiltersAfterCreate: resetFiltersState
+    resetFiltersAfterCreate: resetFiltersState,
+    renderProducts
   });
   initBulkDialogs({
     refresh: handlers.refresh,
@@ -314,7 +399,7 @@ export function initProducts(nextHandlers = {}) {
     if (q === state.filters.query) return;
     state.filters.query = q;
     state.page = 1;
-    renderProducts();
+    loadProductPage();
   }, 140);
   $('#filterSearch')?.addEventListener('input', onSearch);
   $('#filterCat')?.addEventListener('change', (event) => {
@@ -369,7 +454,7 @@ export function initProducts(nextHandlers = {}) {
 
   $('#pageSize')?.addEventListener('change', (event) => {
     const size = Number(event.target.value);
-    if ([5, 10, 25].includes(size)) {
+    if ([5, 10, 25, 50, 100].includes(size)) {
       state.pageSize = size;
       state.page = 1;
       savePrefs();
@@ -377,11 +462,11 @@ export function initProducts(nextHandlers = {}) {
     }
   });
   $('#pagePrev')?.addEventListener('click', () => {
-    if (state.page > 1) { state.page -= 1; renderProducts(); }
+    if (state.page > 1) { state.page -= 1; loadProductPage(); }
   });
   $('#pageNext')?.addEventListener('click', () => {
     state.page += 1;
-    renderProducts();
+    loadProductPage();
   });
 
   $('#checkAll')?.addEventListener('change', (event) => handleCheckAll(event.target.checked));
