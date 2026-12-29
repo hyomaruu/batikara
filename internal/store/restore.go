@@ -159,7 +159,7 @@ func validateRestoreData(d Data, roles map[string]bool) string {
 		}
 		total := 0
 		for _, it := range o.Items {
-			if it.ProductID <= 0 || it.Qty <= 0 || it.Price < 0 || it.Subtotal < 0 {
+			if it.ProductID <= 0 || it.Qty <= 0 || it.Price < 0 || it.Subtotal < 0 || it.Cost < 0 {
 				return fmt.Sprintf("pesanan id %d memiliki item tidak valid", o.ID)
 			}
 			if it.Subtotal != it.Price*it.Qty {
@@ -167,7 +167,14 @@ func validateRestoreData(d Data, roles map[string]bool) string {
 			}
 			total += it.Subtotal
 		}
-		if o.Total < 0 || o.Total != total {
+		subtotal := o.Subtotal
+		if subtotal == 0 {
+			subtotal = total
+		}
+		if o.Discount < 0 || o.Tax < 0 || o.Discount > subtotal {
+			return fmt.Sprintf("pesanan id %d memiliki diskon/pajak tidak valid", o.ID)
+		}
+		if o.Total < 0 || o.Total != subtotal-o.Discount+o.Tax {
 			return fmt.Sprintf("pesanan id %d memiliki total tidak konsisten", o.ID)
 		}
 	}

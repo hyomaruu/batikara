@@ -63,7 +63,7 @@ func (srv *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
 	actor := clampActor(username)
 
-	locked, retry, err := srv.store.LoginLockStatus(username, ip)
+	locked, retry, err := srv.storeFor(r).LoginLockStatus(username, ip)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca data"})
 		return
@@ -74,41 +74,41 @@ func (srv *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			secs = 1
 		}
 		w.Header().Set("Retry-After", strconv.Itoa(secs))
-		srv.store.RecordActivity(actor, "login.locked", fmt.Sprintf("Percobaan saat terkunci dari %s", ip))
+		srv.storeFor(r).RecordActivity(actor, "login.locked", fmt.Sprintf("Percobaan saat terkunci dari %s", ip))
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": fmt.Sprintf("terlalu banyak percobaan login. Coba lagi dalam %d detik.", secs)})
 		return
 	}
 
-	user, ok, err := srv.store.Authenticate(username, in.Password)
+	user, ok, err := srv.storeFor(r).Authenticate(username, in.Password)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca data"})
 		return
 	}
 	if !ok {
-		failures, lockedNow, ferr := srv.store.RecordLoginFailure(username, ip)
+		failures, lockedNow, ferr := srv.storeFor(r).RecordLoginFailure(username, ip)
 		if ferr != nil {
 			log.Printf("httpapi: gagal mencatat percobaan login: %v", ferr)
 		}
 		if lockedNow {
-			srv.store.RecordActivity(actor, "login.failed", fmt.Sprintf("Login gagal dari %s (%d/%d)", ip, failures, 5))
-			srv.store.RecordActivity(actor, "login.locked", fmt.Sprintf("Terkunci 15 menit setelah %d percobaan gagal dari %s", failures, ip))
+			srv.storeFor(r).RecordActivity(actor, "login.failed", fmt.Sprintf("Login gagal dari %s (%d/%d)", ip, failures, 5))
+			srv.storeFor(r).RecordActivity(actor, "login.locked", fmt.Sprintf("Terkunci 15 menit setelah %d percobaan gagal dari %s", failures, ip))
 		} else {
-			srv.store.RecordActivity(actor, "login.failed", fmt.Sprintf("Login gagal dari %s (%d/5)", ip, failures))
+			srv.storeFor(r).RecordActivity(actor, "login.failed", fmt.Sprintf("Login gagal dari %s (%d/5)", ip, failures))
 		}
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "username atau password salah"})
 		return
 	}
 
-	if err := srv.store.ResetLoginAttempts(username, ip); err != nil {
+	if err := srv.storeFor(r).ResetLoginAttempts(username, ip); err != nil {
 		log.Printf("httpapi: gagal mereset percobaan login: %v", err)
 	}
-	sess, err := srv.store.CreateSession(user.Username)
+	sess, err := srv.storeFor(r).CreateSession(user.Username)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membuat sesi"})
 		return
 	}
 	setSessionCookies(w, sess)
-	srv.store.RecordActivity(user.Username, "login", "Masuk ke sistem dari "+ip)
+	srv.storeFor(r).RecordActivity(user.Username, "login", "Masuk ke sistem dari "+ip)
 	writeJSON(w, http.StatusOK, publicProfile(user))
 }
 
@@ -149,12 +149,12 @@ func (srv *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "nama tidak boleh kosong"})
 		return
 	}
-	updated, err := srv.store.UpdateProfile(u.Username, in.Name)
+	updated, err := srv.storeFor(r).UpdateProfile(u.Username, in.Name)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan profil"})
 		return
 	}
-	srv.store.RecordActivity(u.Username, "profile.update", "Mengubah nama tampil menjadi "+updated.Name)
+	srv.storeFor(r).RecordActivity(u.Username, "profile.update", "Mengubah nama tampil menjadi "+updated.Name)
 	writeJSON(w, http.StatusOK, publicProfile(updated))
 }
 
@@ -162,12 +162,12 @@ func (srv *Server) handleData(w http.ResponseWriter, r *http.Request) {
 	if _, ok := srv.requirePermission(w, r, store.PermProductRead); !ok {
 		return
 	}
-	products, err := srv.store.Products()
+	products, err := srv.storeFor(r).Products()
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca data"})
 		return
 	}
-	movements, err := srv.store.Movements(250)
+	movements, err := srv.storeFor(r).Movements(250)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca data"})
 		return
@@ -180,10 +180,10 @@ func (srv *Server) handleData(w http.ResponseWriter, r *http.Request) {
 
 func (srv *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if u, ok := srv.currentUser(r); ok {
-		srv.store.RecordActivity(u.Username, "logout", "Keluar dari sistem")
+		srv.storeFor(r).RecordActivity(u.Username, "logout", "Keluar dari sistem")
 	}
 	if c, err := r.Cookie("session"); err == nil {
-		srv.store.DeleteSession(c.Value)
+		srv.storeFor(r).DeleteSession(c.Value)
 	}
 	clearSessionCookies(w)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -195,7 +195,7 @@ func (srv *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 		if _, ok := srv.requirePermission(w, r, store.PermActivityRead); !ok {
 			return
 		}
-		activities, err := srv.store.Activities()
+		activities, err := srv.storeFor(r).Activities()
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca aktivitas"})
 			return
@@ -206,12 +206,12 @@ func (srv *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		removed, err := srv.store.PurgeActivities()
+		removed, err := srv.storeFor(r).PurgeActivities()
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membersihkan aktivitas"})
 			return
 		}
-		srv.store.RecordActivity(actor.Username, "activity.purge", "Membersihkan audit trail")
+		srv.storeFor(r).RecordActivity(actor.Username, "activity.purge", "Membersihkan audit trail")
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "removed": removed})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method tidak diizinkan"})

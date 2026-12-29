@@ -14,6 +14,13 @@ Aplikasi web katalog/inventaris batik berbasis Go (hanya stdlib + SQLite) dengan
   - **Lockout login**: 5Ã— gagal dalam 15 menit per username+IP â†’ terkunci 15 menit (HTTP 429 + `Retry-After`).
   - **Audit persisten** â€” termasuk percobaan login (`login.failed`, `login.locked`); retensi 50 entri / 30 hari, purga khusus admin.
 - **RBAC granular** â€” 16 permission per aksi (`product.read/write/delete`, `stock.adjust`, `order.read/create/status`, `user.read/write/delete`, `role.manage`, `report.read`, `backup.export/restore`, `activity.read/purge`). Peran bawaan `admin` (semua izin) dan `user`; peran kustom dapat dibuat/diubah lewat `/api/roles`.
+- **Multi-gudang/multi-toko** — lokasi (gudang/toko) dengan stok per lokasi; total produk = jumlah semua lokasi. **Transfer stok** antar lokasi tercatat sebagai dua mutasi (out/in) per lokasi.
+- **Supplier & purchase order (PO)** — PO draft → diterima menambah stok lokasi tujuan + mutasi masuk; penerimaan ganda ditolak.
+- **Pelanggan & piutang** — master pelanggan (kode, batas kredit), order dapat ditautkan ke pelanggan; piutang terbuka = order pending dikurangi refund retur; pelunasan via `/api/receivables/{id}/settle`.
+- **Retur/refund** — retur atas order (qty tidak boleh melebihi terjual−sudah diretur), opsional restock ke lokasi asal order dan/atau refund rupiah yang mengurangi piutang.
+- **Diskon & pajak order** — `discount` rupiah dan `tax_rate_bps` (basis poin) dihitung server: total = subtotal − diskon + pajak (pajak atas subtotal−diskon, pembulatan rupiah).
+- **Laporan laba-rugi** (`GET /api/reports/profit-loss`) — atas order paid: revenue, diskon, pajak, refund, COGS dari snapshot cost per item, gross profit.
+- **Multi-tenant (DB per tenant)** — header `X-Tenant-Id` memilih database tenant (`tenants/<slug>/`); tanpa header = tenant default (file lama tetap berlaku). Buat tenant via `POST /api/tenants` (izin `tenant.manage`); frontend mengirim header dari `localStorage.tenant`. Data antar-tenant terisolasi penuh.
 - **Backup & restore** â€” ekspor backup JSON (`/api/backup`) dan restore terkonfirmasi (`/api/restore`); data lama disalin ke `data.json.pre-restore.bak` sebelum ditimpa.
 
 ## Menjalankan
@@ -56,7 +63,7 @@ CI (`.github/workflows/ci.yml`) menjalankan gofmt check, `go vet`, `go test`, `g
 ```
 cmd/server/main.go        entrypoint HTTP server (port dari env PORT, default 8080)
 internal/store/           lapisan data SQLite
-  db.go                   migrasi (v1 init, v2 version/idempotency/activity, v3 sesi/RBAC/lockout)
+  db.go                   migrasi (v1 init, v2 version/idempotency/activity, v3 sesi/RBAC/lockout, v4 jobs, v5 lokasi, v6 supplier/PO/transfer, v7 pelanggan/retur/total, v8 permission v2)`n  locations.go, business.go lokasi/transfer, supplier/PO, pelanggan/piutang/retur/LR`n  tenants.go             registry multi-tenant (DB per tenant)
   queries.go              helper kueri bersama
   password.go             bcrypt + verifikasi/upgrade hash lama
   sessions.go             sesi persisten + CSRF token
@@ -83,7 +90,16 @@ data.db                   database SQLite (runtime, tidak di-commit)
 | POST | `/api/products/{id}/stock` | `stock.adjust` | sesuaikan stok |
 | GET/POST | `/api/orders` | `order.read` / `order.create` | daftar / buat (mendukung `idempotency_key`) |
 | PATCH | `/api/orders/{id}` | `order.status` | ubah status (+ `version` opsional) |
-| GET | `/api/reorder` | `report.read` | saran pembelian ulang |
+| GET | /api/reorder | eport.read | saran pembelian ulang |
+| GET/POST | `/api/locations` | `location.read` / `location.write` | daftar lokasi (+stok per produk via `?product_id=`) / buat lokasi |
+| GET/POST | `/api/transfers` | `location.read` / `stock.transfer` | daftar / buat transfer stok |
+| GET/POST | `/api/suppliers` | `purchase.read` / `purchase.write` | daftar / buat supplier |
+| GET/POST | `/api/purchase-orders`, POST `/api/purchase-orders/{id}/receive` | `purchase.read` / `purchase.write` | PO dan penerimaannya |
+| GET/POST | `/api/customers` | `customer.read` / `customer.write` | master pelanggan |
+| GET | `/api/receivables`, POST `/api/receivables/{order_id}/settle` | `receivable.read` / `receivable.write` | piutang terbuka / pelunasan |
+| GET/POST | `/api/returns` | `customer.read` / `return.write` | daftar / buat retur-refund |
+| GET | `/api/reports/profit-loss?from=&to=` | `report.pl` | laporan laba-rugi |
+| GET/POST | `/api/tenants` | `tenant.manage` | daftar / buat tenant (header `X-Tenant-Id`) |
 | GET | `/api/backup` | `backup.export` | unduh backup JSON |
 | POST | /api/restore | ackup.restore | restore dari backup (confirm: true) |
 | GET/POST | /api/jobs | eport.read | daftar job async / enqueue (eport.daily, stock.low, eport.recap) |
@@ -117,4 +133,5 @@ Image distroless multi-stage; data (SQLite) di volume `/app`. Healthcheck memaka
 
 - Repo dan contoh ini ditujukan untuk pengembangan lokal: login demo, cookie tanpa `Secure` (HTTP), tanpa rate-limit jaringan/proxy. Untuk produksi tambahkan HTTPS, ganti kredensial demo, dan letakkan di belakang reverse proxy.
 - Backup JSON berisi hash password pengguna â€” simpan dengan aman.
+
 

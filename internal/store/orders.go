@@ -65,7 +65,9 @@ func (s *Store) CreateOrderIdempotent(in OrderInput, actor string) (Order, bool,
 			merged = append(merged, it)
 		}
 	}
-	hash := orderRequestHash(customer, note, merged)
+	hash := orderRequestHash(strings.Join([]string{
+		customer, fmt.Sprint(in.CustomerID), fmt.Sprint(in.LocationID), fmt.Sprint(in.Discount), fmt.Sprint(in.TaxRateBps), note,
+	}, "|"), note, merged)
 
 	var out Order
 	replayed := false
@@ -85,6 +87,27 @@ func (s *Store) CreateOrderIdempotent(in OrderInput, actor string) (Order, bool,
 			}
 		}
 
+		// Resolusi pelanggan & lokasi asal stok.
+		locID := in.LocationID
+		if locID <= 0 {
+			id, err := defaultLocationID(tx)
+			if err != nil {
+				return err
+			}
+			locID = id
+		}
+		if _, err := locationByID(tx, locID); err != nil {
+			return err
+		}
+		customerID := in.CustomerID
+		if customerID > 0 {
+			cust, err := customerByID(tx, customerID)
+			if err != nil {
+				return err
+			}
+			customer = cust.Name
+		}
+
 		products, err := queryProducts(tx)
 		if err != nil {
 			return err
@@ -94,50 +117,68 @@ func (s *Store) CreateOrderIdempotent(in OrderInput, actor string) (Order, bool,
 			idxByID[products[i].ID] = i
 		}
 
-		// Cek semua produk & stok sebelum mengubah apa pun.
+		// Cek semua produk & stok lokasi sebelum mengubah apa pun.
 		for _, it := range merged {
 			idx, ok := idxByID[it.ProductID]
 			if !ok {
 				return ErrNotFound
 			}
-			if it.Qty > products[idx].Stock {
+			_ = idx
+			locStock, err := getLocationStock(tx, it.ProductID, locID)
+			if err != nil {
+				return err
+			}
+			if it.Qty > locStock {
 				return ErrInsufficientStock
 			}
 		}
 
 		now := time.Now().UTC().Format(time.RFC3339)
 		items := make([]OrderItem, 0, len(merged))
-		total := 0
+		subtotal := 0
 		for _, it := range merged {
 			p := products[idxByID[it.ProductID]]
-			subtotal := p.Price * it.Qty
-			total += subtotal
+			line := p.Price * it.Qty
+			subtotal += line
 			items = append(items, OrderItem{
 				ProductID:   p.ID,
 				ProductName: p.Name,
 				SKU:         p.SKU,
 				Price:       p.Price,
+				Cost:        p.Cost,
 				Qty:         it.Qty,
-				Subtotal:    subtotal,
+				Subtotal:    line,
 			})
 		}
+		discount := in.Discount
+		if discount > subtotal {
+			return fmt.Errorf("diskon melebihi subtotal: %w", ErrInvalidStock)
+		}
+		taxBase := subtotal - discount
+		tax := (taxBase*in.TaxRateBps + 5000) / 10000 // pembulatan ke rupiah terdekat
+		total := taxBase + tax
 
 		id, err := nextID(tx, "orders")
 		if err != nil {
 			return err
 		}
 		order := Order{
-			ID:        id,
-			Code:      fmt.Sprintf("ORD-%03d", id),
-			Customer:  customer,
-			Note:      note,
-			Items:     items,
-			Total:     total,
-			Status:    OrderPending,
-			CreatedBy: actor,
-			CreatedAt: now,
-			UpdatedAt: now,
-			Version:   1,
+			ID:         id,
+			Code:       fmt.Sprintf("ORD-%03d", id),
+			Customer:   customer,
+			CustomerID: customerID,
+			Note:       note,
+			Items:      items,
+			Subtotal:   subtotal,
+			Discount:   discount,
+			Tax:        tax,
+			Total:      total,
+			LocationID: locID,
+			Status:     OrderPending,
+			CreatedBy:  actor,
+			CreatedAt:  now,
+			UpdatedAt:  now,
+			Version:    1,
 		}
 		if err := insertOrder(tx, order, key, hash); err != nil {
 			return err
@@ -155,7 +196,18 @@ func (s *Store) CreateOrderIdempotent(in OrderInput, actor string) (Order, bool,
 				return err
 			}
 			products[idx] = p
-			if err := appendMovement(tx, actor, p, "out", -item.Qty, before, after, "Pesanan "+order.Code); err != nil {
+			// Kurangi stok di lokasi asal order, lalu sinkron total produk.
+			locBefore, err := getLocationStock(tx, item.ProductID, locID)
+			if err != nil {
+				return err
+			}
+			if _, err := addLocationStock(tx, item.ProductID, locID, -item.Qty); err != nil {
+				return err
+			}
+			if err := syncTotalStok(tx, item.ProductID); err != nil {
+				return err
+			}
+			if err := appendMovementLoc(tx, actor, p, "out", -item.Qty, locBefore, locBefore-item.Qty, "Pesanan "+order.Code, locID); err != nil {
 				return err
 			}
 		}
@@ -235,7 +287,21 @@ func (s *Store) UpdateOrderStatusVersioned(id int, status, actor string, expecte
 					return err
 				}
 				products[pidx] = p
-				if err := appendMovement(tx, actor, p, "in", item.Qty, before, after, "Batal "+order.Code); err != nil {
+				locID := order.LocationID
+				if locID <= 0 {
+					locID, _ = defaultLocationID(tx)
+				}
+				locBefore, err := getLocationStock(tx, item.ProductID, locID)
+				if err != nil {
+					return err
+				}
+				if _, err := addLocationStock(tx, item.ProductID, locID, item.Qty); err != nil {
+					return err
+				}
+				if err := syncTotalStok(tx, item.ProductID); err != nil {
+					return err
+				}
+				if err := appendMovementLoc(tx, actor, p, "in", item.Qty, locBefore, locBefore+item.Qty, "Batal "+order.Code, locID); err != nil {
 					return err
 				}
 			}

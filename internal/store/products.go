@@ -219,6 +219,12 @@ func (s *Store) CreateProduct(in ProductInput, actor string) (Product, error) {
 			}
 			return err
 		}
+		// Stok awal masuk ke lokasi default.
+		if defLoc, derr := defaultLocationID(tx); derr == nil && prod.Stock > 0 {
+			if err := setLocationStock(tx, prod.ID, defLoc, prod.Stock); err != nil {
+				return err
+			}
+		}
 		if prod.Stock > 0 {
 			if err := appendMovement(tx, actor, prod, "initial", prod.Stock, 0, prod.Stock, "Stok awal"); err != nil {
 				return err
@@ -286,6 +292,22 @@ func (s *Store) UpdateProduct(id int, in ProductInput, actor string) (Product, e
 			return err
 		}
 		if updated.Stock != old.Stock {
+			// Selisih stok diterapkan ke lokasi default.
+			defLoc, derr := defaultLocationID(tx)
+			if derr != nil {
+				return derr
+			}
+			cur, err := getLocationStock(tx, id, defLoc)
+			if err != nil {
+				return err
+			}
+			next := cur + (updated.Stock - old.Stock)
+			if next < 0 {
+				return ErrInsufficientStock
+			}
+			if err := setLocationStock(tx, id, defLoc, next); err != nil {
+				return err
+			}
 			if err := appendMovement(tx, actor, updated, "adjust", updated.Stock-old.Stock, old.Stock, updated.Stock, "Diubah lewat formulir produk"); err != nil {
 				return err
 			}
@@ -341,6 +363,14 @@ func (s *Store) AdjustStockVersioned(id, delta int, note, actor string, expected
 		updated.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 		updated.Version = old.Version + 1
 		if err := updateProductRow(tx, updated, old.Version); err != nil {
+			return err
+		}
+		// Delta stok diterapkan ke lokasi default.
+		defLoc, derr := defaultLocationID(tx)
+		if derr != nil {
+			return derr
+		}
+		if _, err := addLocationStock(tx, id, defLoc, delta); err != nil {
 			return err
 		}
 		if err := appendMovement(tx, actor, updated, typ, delta, old.Stock, after, note); err != nil {

@@ -21,7 +21,7 @@ func (srv *Server) handleRolesDispatch(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		roles, err := srv.store.Roles()
+		roles, err := srv.storeFor(r).Roles()
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca data"})
 			return
@@ -53,7 +53,7 @@ func (srv *Server) handleRolesDispatch(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "minimal satu izin harus dipilih"})
 			return
 		}
-		role, err := srv.store.CreateRole(name, label, in.Permissions)
+		role, err := srv.storeFor(r).CreateRole(name, label, in.Permissions)
 		if errors.Is(err, store.ErrDuplicate) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "nama peran sudah dipakai"})
 			return
@@ -66,7 +66,7 @@ func (srv *Server) handleRolesDispatch(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan data"})
 			return
 		}
-		srv.store.RecordActivity(actor.Username, "role.create", role.Name)
+		srv.storeFor(r).RecordActivity(actor.Username, "role.create", role.Name)
 		writeJSON(w, http.StatusCreated, role)
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method tidak diizinkan"})
@@ -97,7 +97,7 @@ func (srv *Server) handleRoleItem(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "minimal satu izin harus dipilih"})
 			return
 		}
-		role, err := srv.store.UpdateRolePermissions(name, in.Permissions)
+		role, err := srv.storeFor(r).UpdateRolePermissions(name, in.Permissions)
 		if errors.Is(err, store.ErrNotFound) {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "peran tidak ditemukan"})
 			return
@@ -114,10 +114,10 @@ func (srv *Server) handleRoleItem(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan data"})
 			return
 		}
-		srv.store.RecordActivity(actor.Username, "role.update", role.Name)
+		srv.storeFor(r).RecordActivity(actor.Username, "role.update", role.Name)
 		writeJSON(w, http.StatusOK, role)
 	case http.MethodDelete:
-		err := srv.store.DeleteRole(name)
+		err := srv.storeFor(r).DeleteRole(name)
 		if errors.Is(err, store.ErrNotFound) {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "peran tidak ditemukan"})
 			return
@@ -134,7 +134,7 @@ func (srv *Server) handleRoleItem(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan data"})
 			return
 		}
-		srv.store.RecordActivity(actor.Username, "role.delete", name)
+		srv.storeFor(r).RecordActivity(actor.Username, "role.delete", name)
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method tidak diizinkan"})

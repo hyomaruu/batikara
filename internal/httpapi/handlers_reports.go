@@ -17,7 +17,7 @@ func (srv *Server) handleReorder(w http.ResponseWriter, r *http.Request) {
 	if _, ok := srv.requirePermission(w, r, store.PermReportRead); !ok {
 		return
 	}
-	report, err := srv.store.ReorderSuggestions()
+	report, err := srv.storeFor(r).ReorderSuggestions()
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca data"})
 		return
@@ -35,7 +35,7 @@ func (srv *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	raw, err := srv.store.BackupJSON()
+	raw, err := srv.storeFor(r).BackupJSON()
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca data"})
 		return
@@ -46,5 +46,5 @@ func (srv *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(raw)
-	srv.store.RecordActivity(actor.Username, "backup.export", filename)
+	srv.storeFor(r).RecordActivity(actor.Username, "backup.export", filename)
 }

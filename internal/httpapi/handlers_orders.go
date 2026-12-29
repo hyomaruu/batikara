@@ -18,7 +18,7 @@ func (srv *Server) handleOrdersDispatch(w http.ResponseWriter, r *http.Request) 
 		if _, ok := srv.requirePermission(w, r, store.PermOrderRead); !ok {
 			return
 		}
-		orders, err := srv.store.Orders()
+		orders, err := srv.storeFor(r).Orders()
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca data"})
 			return
@@ -49,7 +49,7 @@ func (srv *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg})
 		return
 	}
-	order, replayed, err := srv.store.CreateOrderIdempotent(in, actor.Username)
+	order, replayed, err := srv.storeFor(r).CreateOrderIdempotent(in, actor.Username)
 	if errors.Is(err, store.ErrIdempotencyConflict) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "idempotency key sudah dipakai untuk permintaan berbeda"})
 		return
@@ -73,7 +73,7 @@ func (srv *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 	if replayed {
 		w.Header().Set("Idempotent-Replayed", "true")
 	} else {
-		srv.store.RecordActivity(actor.Username, "order.create", fmt.Sprintf("%s · %s · %d item", order.Code, order.Customer, len(order.Items)))
+		srv.storeFor(r).RecordActivity(actor.Username, "order.create", fmt.Sprintf("%s Â· %s Â· %d item", order.Code, order.Customer, len(order.Items)))
 	}
 	writeJSON(w, http.StatusCreated, order)
 }
@@ -102,7 +102,7 @@ func (srv *Server) handleOrderItem(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body JSON tidak valid"})
 		return
 	}
-	updated, err := srv.store.UpdateOrderStatusVersioned(id, in.Status, actor.Username, in.Version)
+	updated, err := srv.storeFor(r).UpdateOrderStatusVersioned(id, in.Status, actor.Username, in.Version)
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "pesanan tidak ditemukan"})
 		return
@@ -123,7 +123,7 @@ func (srv *Server) handleOrderItem(w http.ResponseWriter, r *http.Request) {
 	if updated.Status == store.OrderCancelled {
 		action = "order.cancel"
 	}
-	srv.store.RecordActivity(actor.Username, action, updated.Code)
+	srv.storeFor(r).RecordActivity(actor.Username, action, updated.Code)
 	writeJSON(w, http.StatusOK, updated)
 }
 
@@ -136,7 +136,7 @@ func (srv *Server) handleQueryProducts(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	page, _ := strconv.Atoi(q.Get("page"))
 	pageSize, _ := strconv.Atoi(q.Get("page_size"))
-	result, err := srv.store.QueryProducts(store.ProductQuery{
+	result, err := srv.storeFor(r).QueryProducts(store.ProductQuery{
 		Search:   q.Get("search"),
 		Category: q.Get("category"),
 		Motif:    q.Get("motif"),

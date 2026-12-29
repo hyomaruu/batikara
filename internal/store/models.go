@@ -46,22 +46,23 @@ type User struct {
 
 // Product adalah satu item katalog batik beserta metadata inventarisnya.
 type Product struct {
-	ID          int    `json:"id"`
-	SKU         string `json:"sku"`
-	Name        string `json:"name"`
-	Motif       string `json:"motif"`
-	Category    string `json:"category"`
-	Material    string `json:"material"`
-	Origin      string `json:"origin"`
-	Supplier    string `json:"supplier"`
-	Description string `json:"description"`
-	Price       int    `json:"price"`
-	Cost        int    `json:"cost"`
-	Stock       int    `json:"stock"`
-	MinStock    int    `json:"min_stock"`
-	CreatedAt   string `json:"created_at"`
-	UpdatedAt   string `json:"updated_at"`
-	Version     int    `json:"version"` // optimistic locking, mulai dari 1
+	ID          int            `json:"id"`
+	SKU         string         `json:"sku"`
+	Name        string         `json:"name"`
+	Motif       string         `json:"motif"`
+	Category    string         `json:"category"`
+	Material    string         `json:"material"`
+	Origin      string         `json:"origin"`
+	Supplier    string         `json:"supplier"`
+	Description string         `json:"description"`
+	Price       int            `json:"price"`
+	Cost        int            `json:"cost"`
+	Stock       int            `json:"stock"`
+	MinStock    int            `json:"min_stock"`
+	CreatedAt   string         `json:"created_at"`
+	UpdatedAt   string         `json:"updated_at"`
+	Version     int            `json:"version"`             // optimistic locking, mulai dari 1
+	Locations   []ProductStock `json:"locations,omitempty"` // stok per lokasi (multi-gudang)
 }
 
 // Movement adalah satu mutasi stok yang dipersist di database SQLite.
@@ -77,14 +78,24 @@ type Movement struct {
 	Before      int    `json:"before"`
 	After       int    `json:"after"`
 	Note        string `json:"note"`
+	LocationID  int    `json:"location_id,omitempty"`
 }
 
 // Data adalah format backup JSON (kompatibel dengan file data.json lama).
+// Field multi-lokasi/bisnis ditambahkan opsional: backup lama tanpa field itu
+// tetap bisa direstore (lokasi default di-seed, tabel bisnis dikosongkan terisi default).
 type Data struct {
 	Users     []User     `json:"users"`
 	Products  []Product  `json:"products"`
 	Movements []Movement `json:"movements"`
 	Orders    []Order    `json:"orders,omitempty"`
+
+	Locations      []Location      `json:"locations,omitempty"`
+	Suppliers      []Supplier      `json:"suppliers,omitempty"`
+	PurchaseOrders []PurchaseOrder `json:"purchase_orders,omitempty"`
+	Transfers      []Transfer      `json:"transfers,omitempty"`
+	Customers      []Customer      `json:"customers,omitempty"`
+	Returns        []ReturnRecord  `json:"returns,omitempty"`
 }
 
 // ProductInput adalah payload create/update produk dari handler HTTP.
@@ -195,17 +206,22 @@ var ErrOrderState = errors.New("status pesanan tidak valid")
 // Harga per item disnapshot saat pesanan dibuat agar perubahan harga
 // katalog tidak mengubah riwayat pesanan lama.
 type Order struct {
-	ID        int         `json:"id"`
-	Code      string      `json:"code"` // mis. ORD-001
-	Customer  string      `json:"customer"`
-	Note      string      `json:"note,omitempty"`
-	Items     []OrderItem `json:"items"`
-	Total     int         `json:"total"`
-	Status    string      `json:"status"` // pending | paid | cancelled
-	CreatedBy string      `json:"created_by"`
-	CreatedAt string      `json:"created_at"`
-	UpdatedAt string      `json:"updated_at"`
-	Version   int         `json:"version"` // optimistic locking, mulai dari 1
+	ID         int         `json:"id"`
+	Code       string      `json:"code"`                  // mis. ORD-001
+	Customer   string      `json:"customer"`              // snapshot nama pelanggan
+	CustomerID int         `json:"customer_id,omitempty"` // 0 = pelanggan bebas (nama saja)
+	Note       string      `json:"note,omitempty"`
+	Items      []OrderItem `json:"items"`
+	Subtotal   int         `json:"subtotal"` // sebelum diskon/pajak (= total lama bila backup lama)
+	Discount   int         `json:"discount,omitempty"`
+	Tax        int         `json:"tax,omitempty"`
+	Total      int         `json:"total"`                 // subtotal - diskon + pajak
+	LocationID int         `json:"location_id,omitempty"` // lokasi asal stok (default 1)
+	Status     string      `json:"status"`                // pending | paid | cancelled
+	CreatedBy  string      `json:"created_by"`
+	CreatedAt  string      `json:"created_at"`
+	UpdatedAt  string      `json:"updated_at"`
+	Version    int         `json:"version"` // optimistic locking, mulai dari 1
 }
 
 // OrderItem adalah satu baris produk dalam pesanan.
@@ -213,15 +229,20 @@ type OrderItem struct {
 	ProductID   int    `json:"product_id"`
 	ProductName string `json:"product_name"`
 	SKU         string `json:"sku"`
-	Price       int    `json:"price"` // snapshot harga jual saat order dibuat
+	Price       int    `json:"price"`          // snapshot harga jual saat order dibuat
+	Cost        int    `json:"cost,omitempty"` // snapshot HPP saat order dibuat (untuk L/R)
 	Qty         int    `json:"qty"`
 	Subtotal    int    `json:"subtotal"`
 }
 
 // OrderInput adalah payload pembuatan pesanan dari handler HTTP.
 type OrderInput struct {
-	Customer       string        `json:"customer"`
+	Customer       string        `json:"customer"`              // wajib diisi bila CustomerID==0
+	CustomerID     int           `json:"customer_id,omitempty"` // opsional; nama di-snapshot dari master
 	Note           string        `json:"note"`
+	LocationID     int           `json:"location_id,omitempty"`  // opsional; 0 = lokasi default
+	Discount       int           `json:"discount,omitempty"`     // potongan rupiah (>=0, <= subtotal dihitung server)
+	TaxRateBps     int           `json:"tax_rate_bps,omitempty"` // tarif pajak basis poin (1000 = 10%)
 	Items          []OrderItemIn `json:"items"`
 	IdempotencyKey string        `json:"idempotency_key,omitempty"` // maks 64 karakter
 }
@@ -234,11 +255,23 @@ type OrderItemIn struct {
 }
 
 func (in OrderInput) Validate() string {
-	if strings.TrimSpace(in.Customer) == "" {
+	if in.CustomerID < 0 {
+		return "customer_id tidak valid"
+	}
+	if in.CustomerID == 0 && strings.TrimSpace(in.Customer) == "" {
 		return "nama pelanggan wajib diisi"
 	}
 	if utf8.RuneCountInString(strings.TrimSpace(in.Customer)) > 120 {
 		return "nama pelanggan maksimal 120 karakter"
+	}
+	if in.LocationID < 0 {
+		return "location_id tidak valid"
+	}
+	if in.Discount < 0 {
+		return "diskon tidak boleh negatif"
+	}
+	if in.TaxRateBps < 0 || in.TaxRateBps > 10000 {
+		return "tarif pajak tidak valid (0-10000 bps)"
 	}
 	if utf8.RuneCountInString(strings.TrimSpace(in.Note)) > 240 {
 		return "catatan pesanan maksimal 240 karakter"

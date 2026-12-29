@@ -50,7 +50,7 @@ func (srv *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie("session"); err == nil {
 		keepToken = c.Value
 	}
-	res, err := srv.store.Restore(*in.Data, keepToken)
+	res, err := srv.storeFor(r).Restore(*in.Data, keepToken)
 	if errors.Is(err, store.ErrInvalidBackup) {
 		msg := strings.TrimPrefix(err.Error(), store.ErrInvalidBackup.Error()+": ")
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg})
@@ -61,7 +61,7 @@ func (srv *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	srv.store.RecordActivity(actor.Username, "backup.restore",
-		fmt.Sprintf("%d pengguna · %d produk · %d pesanan · %d mutasi", res.Users, res.Products, res.Orders, res.Movements))
+	srv.storeFor(r).RecordActivity(actor.Username, "backup.restore",
+		fmt.Sprintf("%d pengguna Â· %d produk Â· %d pesanan Â· %d mutasi", res.Users, res.Products, res.Orders, res.Movements))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "summary": res})
 }

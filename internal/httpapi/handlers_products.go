@@ -59,7 +59,7 @@ func (srv *Server) handleCreateProduct(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg})
 		return
 	}
-	prod, err := srv.store.CreateProduct(in, actor.Username)
+	prod, err := srv.storeFor(r).CreateProduct(in, actor.Username)
 	if errors.Is(err, store.ErrDuplicate) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "nama produk sudah ada"})
 		return
@@ -72,7 +72,7 @@ func (srv *Server) handleCreateProduct(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan data"})
 		return
 	}
-	srv.store.RecordActivity(actor.Username, "product.create", prod.Name)
+	srv.storeFor(r).RecordActivity(actor.Username, "product.create", prod.Name)
 	writeJSON(w, http.StatusCreated, prod)
 }
 
@@ -114,7 +114,7 @@ func (srv *Server) handleUpdateProduct(w http.ResponseWriter, r *http.Request, i
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg})
 		return
 	}
-	prod, err := srv.store.UpdateProduct(id, in, actor.Username)
+	prod, err := srv.storeFor(r).UpdateProduct(id, in, actor.Username)
 	if errors.Is(err, store.ErrDuplicate) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "nama produk sudah ada"})
 		return
@@ -135,7 +135,7 @@ func (srv *Server) handleUpdateProduct(w http.ResponseWriter, r *http.Request, i
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan data"})
 		return
 	}
-	srv.store.RecordActivity(actor.Username, "product.update", prod.Name)
+	srv.storeFor(r).RecordActivity(actor.Username, "product.update", prod.Name)
 	writeJSON(w, http.StatusOK, prod)
 }
 
@@ -154,7 +154,7 @@ func (srv *Server) handleAdjustStock(w http.ResponseWriter, r *http.Request, id 
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg})
 		return
 	}
-	prod, err := srv.store.AdjustStockVersioned(id, in.Delta, in.Note, actor.Username, in.Version)
+	prod, err := srv.storeFor(r).AdjustStockVersioned(id, in.Delta, in.Note, actor.Username, in.Version)
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "produk tidak ditemukan"})
 		return
@@ -175,7 +175,7 @@ func (srv *Server) handleAdjustStock(w http.ResponseWriter, r *http.Request, id 
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan data"})
 		return
 	}
-	srv.store.RecordActivity(actor.Username, "stock.adjust", fmt.Sprintf("%s: %+d → %d", prod.Name, in.Delta, prod.Stock))
+	srv.storeFor(r).RecordActivity(actor.Username, "stock.adjust", fmt.Sprintf("%s: %+d â†’ %d", prod.Name, in.Delta, prod.Stock))
 	writeJSON(w, http.StatusOK, prod)
 }
 
@@ -184,7 +184,7 @@ func (srv *Server) handleDeleteProduct(w http.ResponseWriter, r *http.Request, i
 	if !ok {
 		return
 	}
-	deleted, err := srv.store.DeleteProduct(id)
+	deleted, err := srv.storeFor(r).DeleteProduct(id)
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "produk tidak ditemukan"})
 		return
@@ -193,7 +193,7 @@ func (srv *Server) handleDeleteProduct(w http.ResponseWriter, r *http.Request, i
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan data"})
 		return
 	}
-	srv.store.RecordActivity(actor.Username, "product.delete", deleted.Name)
+	srv.storeFor(r).RecordActivity(actor.Username, "product.delete", deleted.Name)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -212,7 +212,7 @@ func (srv *Server) handleListUsers(w http.ResponseWriter, r *http.Request) {
 	if _, ok := srv.requirePermission(w, r, store.PermUserRead); !ok {
 		return
 	}
-	users, err := srv.store.Users()
+	users, err := srv.storeFor(r).Users()
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca data"})
 		return
@@ -255,7 +255,7 @@ func (srv *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "password minimal 6 karakter"})
 		return
 	}
-	created, err := srv.store.CreateUser(username, name, strings.TrimSpace(in.Role), in.Password)
+	created, err := srv.storeFor(r).CreateUser(username, name, strings.TrimSpace(in.Role), in.Password)
 	if errors.Is(err, store.ErrDuplicate) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "username sudah dipakai"})
 		return
@@ -268,7 +268,7 @@ func (srv *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan data"})
 		return
 	}
-	srv.store.RecordActivity(actor.Username, "user.create", created.Username)
+	srv.storeFor(r).RecordActivity(actor.Username, "user.create", created.Username)
 	writeJSON(w, http.StatusCreated, publicProfile(created))
 }
 
@@ -287,7 +287,7 @@ func (srv *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "username tidak valid"})
 		return
 	}
-	if err := srv.store.DeleteUser(username, actor.Username); errors.Is(err, store.ErrNotFound) {
+	if err := srv.storeFor(r).DeleteUser(username, actor.Username); errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "pengguna tidak ditemukan"})
 		return
 	} else if errors.Is(err, store.ErrForbidden) {
@@ -297,6 +297,6 @@ func (srv *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan data"})
 		return
 	}
-	srv.store.RecordActivity(actor.Username, "user.delete", username)
+	srv.storeFor(r).RecordActivity(actor.Username, "user.delete", username)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

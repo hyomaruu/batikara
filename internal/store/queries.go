@@ -63,14 +63,46 @@ func queryProducts(q dbtx) ([]Product, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 	out := make([]Product, 0)
 	for rows.Next() {
 		p, err := scanProduct(rows)
 		if err != nil {
+			_ = rows.Close()
 			return nil, err
 		}
 		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	_ = rows.Close()
+	// Isi stok per lokasi (query tambahan per produk; katalog kecil).
+	for i := range out {
+		locs, err := queryProductLocations(q, out[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		out[i].Locations = locs
+	}
+	return out, nil
+}
+
+func queryProductLocations(q dbtx, productID int) ([]ProductStock, error) {
+	rows, err := q.Query(`SELECT pl.location_id, l.code, l.name, pl.stock
+		FROM product_locations pl JOIN locations l ON l.id = pl.location_id
+		WHERE pl.product_id = ? ORDER BY pl.location_id`, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := make([]ProductStock, 0)
+	for rows.Next() {
+		var ps ProductStock
+		if err := rows.Scan(&ps.LocationID, &ps.LocationCode, &ps.LocationName, &ps.Stock); err != nil {
+			return nil, err
+		}
+		out = append(out, ps)
 	}
 	return out, rows.Err()
 }
@@ -172,7 +204,8 @@ func nextSKU(refs []productRef) string {
 }
 
 func queryMovements(q dbtx, limit int, descending bool) ([]Movement, error) {
-	query := `SELECT id, product_id, product_name, sku, ts, actor, type, delta, stock_before, stock_after, note FROM movements`
+	query := `SELECT id, product_id, product_name, sku, ts, actor, type, delta,
+stock_before, stock_after, note, location_id FROM movements`
 	if descending {
 		query += ` ORDER BY id DESC`
 		if limit > 0 {
@@ -190,7 +223,7 @@ func queryMovements(q dbtx, limit int, descending bool) ([]Movement, error) {
 	for rows.Next() {
 		var m Movement
 		if err := rows.Scan(&m.ID, &m.ProductID, &m.ProductName, &m.SKU, &m.TS, &m.Actor,
-			&m.Type, &m.Delta, &m.Before, &m.After, &m.Note); err != nil {
+			&m.Type, &m.Delta, &m.Before, &m.After, &m.Note, &m.LocationID); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -199,19 +232,34 @@ func queryMovements(q dbtx, limit int, descending bool) ([]Movement, error) {
 }
 
 func insertMovement(q dbtx, m Movement) error {
-	_, err := q.Exec(`INSERT INTO movements (id, product_id, product_name, sku, ts, actor, type, delta, stock_before, stock_after, note)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ID, m.ProductID, m.ProductName, m.SKU, m.TS, m.Actor, m.Type, m.Delta, m.Before, m.After, m.Note)
+	if m.LocationID <= 0 {
+		if id, err := defaultLocationID(q); err == nil {
+			m.LocationID = id
+		} else {
+			m.LocationID = 1
+		}
+	}
+	_, err := q.Exec(`INSERT INTO movements (id, product_id, product_name, sku, ts, actor, type, delta, stock_before, stock_after, note, location_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.ID, m.ProductID, m.ProductName, m.SKU, m.TS, m.Actor, m.Type, m.Delta, m.Before, m.After, m.Note, m.LocationID)
 	return err
 }
 
 func appendMovement(q dbtx, actor string, p Product, typ string, delta, before, after int, note string) error {
+	return appendMovementLoc(q, actor, p, typ, delta, before, after, note, 0)
+}
+
+// appendMovementLoc mencatat mutasi dengan lokasi eksplisit (0 = lokasi default).
+func appendMovementLoc(q dbtx, actor string, p Product, typ string, delta, before, after int, note string, locationID int) error {
 	id, err := nextID(q, "movements")
 	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(actor) == "" {
 		actor = "sistem"
+	}
+	if locationID <= 0 {
+		locationID, _ = defaultLocationID(q)
 	}
 	return insertMovement(q, Movement{
 		ID:          id,
@@ -225,6 +273,7 @@ func appendMovement(q dbtx, actor string, p Product, typ string, delta, before, 
 		Before:      before,
 		After:       after,
 		Note:        note,
+		LocationID:  locationID,
 	})
 }
 
@@ -233,7 +282,7 @@ func queryOrders(q dbtx, newestFirst bool) ([]Order, error) {
 	if newestFirst {
 		order = `DESC`
 	}
-	rows, err := q.Query(`SELECT id, code, customer, note, total, status, created_by, created_at, updated_at, version
+	rows, err := q.Query(`SELECT id, code, customer, customer_id, note, subtotal, discount, tax, total, location_id, status, created_by, created_at, updated_at, version
 		FROM orders ORDER BY id ` + order)
 	if err != nil {
 		return nil, err
@@ -241,7 +290,7 @@ func queryOrders(q dbtx, newestFirst bool) ([]Order, error) {
 	out := make([]Order, 0)
 	for rows.Next() {
 		var o Order
-		if err := rows.Scan(&o.ID, &o.Code, &o.Customer, &o.Note, &o.Total, &o.Status,
+		if err := rows.Scan(&o.ID, &o.Code, &o.Customer, &o.CustomerID, &o.Note, &o.Subtotal, &o.Discount, &o.Tax, &o.Total, &o.LocationID, &o.Status,
 			&o.CreatedBy, &o.CreatedAt, &o.UpdatedAt, &o.Version); err != nil {
 			_ = rows.Close()
 			return nil, err
@@ -264,7 +313,7 @@ func queryOrders(q dbtx, newestFirst bool) ([]Order, error) {
 }
 
 func queryOrderItems(q dbtx, orderID int) ([]OrderItem, error) {
-	rows, err := q.Query(`SELECT product_id, product_name, sku, price, qty, subtotal
+	rows, err := q.Query(`SELECT product_id, product_name, sku, price, cost, qty, subtotal
 		FROM order_items WHERE order_id = ? ORDER BY position`, orderID)
 	if err != nil {
 		return nil, err
@@ -273,7 +322,7 @@ func queryOrderItems(q dbtx, orderID int) ([]OrderItem, error) {
 	items := make([]OrderItem, 0)
 	for rows.Next() {
 		var it OrderItem
-		if err := rows.Scan(&it.ProductID, &it.ProductName, &it.SKU, &it.Price, &it.Qty, &it.Subtotal); err != nil {
+		if err := rows.Scan(&it.ProductID, &it.ProductName, &it.SKU, &it.Price, &it.Cost, &it.Qty, &it.Subtotal); err != nil {
 			return nil, err
 		}
 		items = append(items, it)
@@ -281,11 +330,11 @@ func queryOrderItems(q dbtx, orderID int) ([]OrderItem, error) {
 	return items, rows.Err()
 }
 
-const orderCols = `id, code, customer, note, total, status, created_by, created_at, updated_at, version`
+const orderCols = `id, code, customer, customer_id, note, subtotal, discount, tax, total, location_id, status, created_by, created_at, updated_at, version`
 
 func scanOrder(sc interface{ Scan(...any) error }) (Order, error) {
 	var o Order
-	err := sc.Scan(&o.ID, &o.Code, &o.Customer, &o.Note, &o.Total, &o.Status,
+	err := sc.Scan(&o.ID, &o.Code, &o.Customer, &o.CustomerID, &o.Note, &o.Subtotal, &o.Discount, &o.Tax, &o.Total, &o.LocationID, &o.Status,
 		&o.CreatedBy, &o.CreatedAt, &o.UpdatedAt, &o.Version)
 	return o, err
 }
@@ -311,7 +360,7 @@ func findOrderByIdempotencyKey(q dbtx, key string) (Order, string, bool, error) 
 	var o Order
 	var hash string
 	row := q.QueryRow(`SELECT `+orderCols+`, request_hash FROM orders WHERE idempotency_key = ?`, key)
-	err := row.Scan(&o.ID, &o.Code, &o.Customer, &o.Note, &o.Total, &o.Status,
+	err := row.Scan(&o.ID, &o.Code, &o.Customer, &o.CustomerID, &o.Note, &o.Subtotal, &o.Discount, &o.Tax, &o.Total, &o.LocationID, &o.Status,
 		&o.CreatedBy, &o.CreatedAt, &o.UpdatedAt, &o.Version, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Order{}, "", false, nil
@@ -331,9 +380,9 @@ func insertOrder(q dbtx, o Order, idempotencyKey, requestHash string) error {
 	if o.Version <= 0 {
 		o.Version = 1
 	}
-	if _, err := q.Exec(`INSERT INTO orders (id, code, customer, note, total, status, created_by, created_at, updated_at, version, idempotency_key, request_hash)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		o.ID, o.Code, o.Customer, o.Note, o.Total, o.Status, o.CreatedBy, o.CreatedAt, o.UpdatedAt,
+	if _, err := q.Exec(`INSERT INTO orders (id, code, customer, customer_id, note, subtotal, discount, tax, total, location_id, status, created_by, created_at, updated_at, version, idempotency_key, request_hash)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		o.ID, o.Code, o.Customer, o.CustomerID, o.Note, o.Subtotal, o.Discount, o.Tax, o.Total, o.LocationID, o.Status, o.CreatedBy, o.CreatedAt, o.UpdatedAt,
 		o.Version, idempotencyKey, requestHash); err != nil {
 		return err
 	}
@@ -342,9 +391,9 @@ func insertOrder(q dbtx, o Order, idempotencyKey, requestHash string) error {
 
 func insertOrderItems(q dbtx, o Order) error {
 	for i, it := range o.Items {
-		if _, err := q.Exec(`INSERT INTO order_items (order_id, position, product_id, product_name, sku, price, qty, subtotal)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			o.ID, i, it.ProductID, it.ProductName, it.SKU, it.Price, it.Qty, it.Subtotal); err != nil {
+		if _, err := q.Exec(`INSERT INTO order_items (order_id, position, product_id, product_name, sku, price, cost, qty, subtotal)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			o.ID, i, it.ProductID, it.ProductName, it.SKU, it.Price, it.Cost, it.Qty, it.Subtotal); err != nil {
 			return err
 		}
 	}

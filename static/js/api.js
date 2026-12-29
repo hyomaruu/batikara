@@ -14,6 +14,8 @@ export async function api(path, options = {}) {
   const buildInit = (csrf) => {
     const headers = { Accept: 'application/json' };
     if (isMutation && csrf) headers['X-CSRF-Token'] = csrf;
+    const tenant = localStorage.getItem('tenant') || '';
+    if (tenant) headers['X-Tenant-Id'] = tenant;
     const init = { method, headers, signal };
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';

@@ -19,6 +19,11 @@ func hashPassword(password string) (string, error) {
 	return string(b), nil
 }
 
+// HashPasswordBcrypt mengekspor hash bcrypt untuk seed tenant baru.
+func HashPasswordBcrypt(password string) (string, error) {
+	return hashPassword(password)
+}
+
 func isBcryptHash(hash string) bool {
 	return strings.HasPrefix(hash, "$2a$") || strings.HasPrefix(hash, "$2b$") || strings.HasPrefix(hash, "$2y$")
 }

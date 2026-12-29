@@ -83,13 +83,14 @@ func run() error {
 		// Kompatibilitas: tanpa APP_DATA_DIR, data berada di root modul.
 		dataDir = root
 	}
-	st, err := store.New(filepath.Join(dataDir, "data.json"))
+	reg, err := store.NewTenantRegistry(dataDir)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = st.Close() }()
+	defer func() { _ = reg.Close() }()
+	st, _ := reg.StoreFor("default")
 
-	srv := httpapi.New(st, root, httpapi.WithLogger(logger))
+	srv := httpapi.NewWithRegistry(reg, root, httpapi.WithLogger(logger))
 	httpSrv := &http.Server{
 		Addr:              cfg.Addr(),
 		Handler:           srv.Handler(),
@@ -102,17 +103,22 @@ func run() error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	// Worker async (DB queue) berjalan di goroutine sendiri dengan context yang sama.
+	// Worker async (DB queue) berjalan per tenant pada goroutine sendiri.
 	var wg sync.WaitGroup
 	if cfg.WorkerCount > 0 {
-		for i := 0; i < cfg.WorkerCount; i++ {
-			wg.Add(1)
-			go func(n int) {
-				defer wg.Done()
-				logger.Info("worker dimulai", slog.Int("worker", n))
-				worker.New(st, logger, cfg.WorkerPoll).Run(ctx)
-			}(i)
+		for slug, tenantStore := range reg.AllStores() {
+			tenantStore := tenantStore
+			slug := slug
+			for i := 0; i < cfg.WorkerCount; i++ {
+				wg.Add(1)
+				go func(n int) {
+					defer wg.Done()
+					logger.Info("worker dimulai", slog.String("tenant", slug), slog.Int("worker", n))
+					worker.New(tenantStore, logger, cfg.WorkerPoll).Run(ctx)
+				}(i)
+			}
 		}
+		_ = st
 	}
 
 	errCh := make(chan error, 1)

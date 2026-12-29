@@ -9,22 +9,34 @@ import (
 
 // Permission per aksi yang dapat diberikan ke sebuah peran (role).
 const (
-	PermProductRead   = "product.read"
-	PermProductWrite  = "product.write"
-	PermProductDelete = "product.delete"
-	PermStockAdjust   = "stock.adjust"
-	PermOrderRead     = "order.read"
-	PermOrderCreate   = "order.create"
-	PermOrderStatus   = "order.status"
-	PermUserRead      = "user.read"
-	PermUserWrite     = "user.write"
-	PermUserDelete    = "user.delete"
-	PermRoleManage    = "role.manage"
-	PermReportRead    = "report.read"
-	PermBackupExport  = "backup.export"
-	PermBackupRestore = "backup.restore"
-	PermActivityRead  = "activity.read"
-	PermActivityPurge = "activity.purge"
+	PermProductRead     = "product.read"
+	PermProductWrite    = "product.write"
+	PermProductDelete   = "product.delete"
+	PermStockAdjust     = "stock.adjust"
+	PermOrderRead       = "order.read"
+	PermOrderCreate     = "order.create"
+	PermOrderStatus     = "order.status"
+	PermUserRead        = "user.read"
+	PermUserWrite       = "user.write"
+	PermUserDelete      = "user.delete"
+	PermRoleManage      = "role.manage"
+	PermReportRead      = "report.read"
+	PermBackupExport    = "backup.export"
+	PermBackupRestore   = "backup.restore"
+	PermActivityRead    = "activity.read"
+	PermActivityPurge   = "activity.purge"
+	PermLocationRead    = "location.read"
+	PermLocationWrite   = "location.write"
+	PermStockTransfer   = "stock.transfer"
+	PermPurchaseRead    = "purchase.read"
+	PermPurchaseWrite   = "purchase.write"
+	PermCustomerRead    = "customer.read"
+	PermCustomerWrite   = "customer.write"
+	PermReceivableRead  = "receivable.read"
+	PermReceivableWrite = "receivable.write"
+	PermReturnWrite     = "return.write"
+	PermReportPL        = "report.pl"
+	PermTenantManage    = "tenant.manage"
 )
 
 var allPermissions = []string{
@@ -33,6 +45,11 @@ var allPermissions = []string{
 	PermUserRead, PermUserWrite, PermUserDelete, PermRoleManage,
 	PermReportRead, PermBackupExport, PermBackupRestore,
 	PermActivityRead, PermActivityPurge,
+	PermLocationRead, PermLocationWrite, PermStockTransfer,
+	PermPurchaseRead, PermPurchaseWrite,
+	PermCustomerRead, PermCustomerWrite,
+	PermReceivableRead, PermReceivableWrite,
+	PermReturnWrite, PermReportPL, PermTenantManage,
 }
 
 var (

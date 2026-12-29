@@ -19,7 +19,7 @@ func (srv *Server) handleJobsDispatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-		jobs, err := srv.store.Jobs(limit)
+		jobs, err := srv.storeFor(r).Jobs(limit)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca data"})
 			return
@@ -47,7 +47,7 @@ func (srv *Server) handleJobsDispatch(w http.ResponseWriter, r *http.Request) {
 		if payload == "" || payload == "null" {
 			payload = "{}"
 		}
-		job, err := srv.store.EnqueueJob(r.Context(), in.Type, payload, actor.Username)
+		job, err := srv.storeFor(r).EnqueueJob(r.Context(), in.Type, payload, actor.Username)
 		if err != nil {
 			if errors.Is(err, store.ErrNotFound) {
 				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "tipe job tidak valid"})
@@ -56,7 +56,7 @@ func (srv *Server) handleJobsDispatch(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan data"})
 			return
 		}
-		srv.store.RecordActivity(actor.Username, "job.enqueue", job.Type)
+		srv.storeFor(r).RecordActivity(actor.Username, "job.enqueue", job.Type)
 		writeJSON(w, http.StatusCreated, job)
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method tidak diizinkan"})

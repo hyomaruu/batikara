@@ -13,11 +13,14 @@ import (
 )
 
 // Server adalah handler HTTP aplikasi dengan dependensi ke store.
+// Multi-tenant: setiap request diarahkan ke store tenant-nya
+// (header X-Tenant-Id; kosong = tenant default).
 type Server struct {
-	store   *store.Store
-	root    string // direktori root modul (index.html, static/, data.json)
-	logger  *slog.Logger
-	metrics *metrics
+	registry *store.TenantRegistry
+	store    *store.Store // tenant default (kompatibilitas)
+	root     string       // direktori root modul (index.html, static/, data.json)
+	logger   *slog.Logger
+	metrics  *metrics
 }
 
 // Option menyesuaikan Server opsional (digunakan dari main).
@@ -34,6 +37,47 @@ func New(s *store.Store, root string, opts ...Option) *Server {
 		o(srv)
 	}
 	return srv
+}
+
+// NewWithRegistry membangun Server yang mendukung multi-tenant (DB per tenant).
+func NewWithRegistry(reg *store.TenantRegistry, root string, opts ...Option) *Server {
+	def, _ := reg.StoreFor("default")
+	srv := &Server{registry: reg, store: def, root: root, metrics: newMetrics(), logger: slog.Default()}
+	for _, o := range opts {
+		o(srv)
+	}
+	return srv
+}
+
+// HeaderTenantID adalah header pemilihan tenant (kosong = default).
+const HeaderTenantID = "X-Tenant-Id"
+
+// tenantSlugOf membaca slug tenant dari request.
+func (srv *Server) tenantSlugOf(r *http.Request) string {
+	return strings.TrimSpace(strings.ToLower(r.Header.Get(HeaderTenantID)))
+}
+
+// storeFor mengembalikan store sesuai tenant pada request.
+// Slug tak dikenal -> tenant default (found=false; caller boleh menolak).
+func (srv *Server) storeFor(r *http.Request) *store.Store {
+	if srv.registry == nil {
+		return srv.store
+	}
+	st, _ := srv.registry.StoreFor(srv.tenantSlugOf(r))
+	return st
+}
+
+// tenantExists melaporkan apakah slug tenant terdaftar (tanpa header = default selalu ada).
+func (srv *Server) tenantExists(r *http.Request) bool {
+	if srv.registry == nil {
+		return true
+	}
+	slug := srv.tenantSlugOf(r)
+	if slug == "" {
+		return true
+	}
+	_, ok := srv.registry.StoreFor(slug)
+	return ok
 }
 
 // Ready memeriksa kesiapan aplikasi (DB bisa diakses). Dipakai /readyz.
@@ -73,6 +117,17 @@ func (srv *Server) Handler() http.Handler {
 		mux.HandleFunc(prefix+"/api/roles", srv.handleRolesDispatch)
 		mux.HandleFunc(prefix+"/api/roles/", srv.handleRoleItem)
 		mux.HandleFunc(prefix+"/api/jobs", srv.handleJobsDispatch)
+		mux.HandleFunc(prefix+"/api/locations", srv.handleLocationsDispatch)
+		mux.HandleFunc(prefix+"/api/transfers", srv.handleTransfersDispatch)
+		mux.HandleFunc(prefix+"/api/suppliers", srv.handleSuppliersDispatch)
+		mux.HandleFunc(prefix+"/api/purchase-orders", srv.handlePurchaseOrdersDispatch)
+		mux.HandleFunc(prefix+"/api/purchase-orders/", srv.handlePurchaseOrderItem)
+		mux.HandleFunc(prefix+"/api/customers", srv.handleCustomersDispatch)
+		mux.HandleFunc(prefix+"/api/receivables", srv.handleReceivablesDispatch)
+		mux.HandleFunc(prefix+"/api/receivables/", srv.handleReceivableItem)
+		mux.HandleFunc(prefix+"/api/returns", srv.handleReturnsDispatch)
+		mux.HandleFunc(prefix+"/api/reports/profit-loss", srv.handleProfitLossDispatch)
+		mux.HandleFunc(prefix+"/api/tenants", srv.handleTenantsDispatch)
 		mux.HandleFunc(prefix+"/healthz", srv.handleHealthz)
 		mux.HandleFunc(prefix+"/readyz", srv.handleReadyz)
 		mux.HandleFunc(prefix+"/metrics", srv.handleMetrics)
@@ -104,7 +159,7 @@ func (srv *Server) csrfGuard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		valid, ok, verr := srv.store.VerifyCSRF(c.Value, r.Header.Get("X-CSRF-Token"))
+		valid, ok, verr := srv.storeFor(r).VerifyCSRF(c.Value, r.Header.Get("X-CSRF-Token"))
 		if verr != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal memverifikasi sesi"})
 			return
@@ -142,7 +197,7 @@ func (srv *Server) handleCSRF(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "belum login"})
 		return
 	}
-	token, err := srv.store.CSRFToken(c.Value)
+	token, err := srv.storeFor(r).CSRFToken(c.Value)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca sesi"})
 		return
@@ -171,7 +226,7 @@ func (srv *Server) currentUser(r *http.Request) (store.User, bool) {
 	if err != nil {
 		return store.User{}, false
 	}
-	return srv.store.UserByToken(c.Value)
+	return srv.storeFor(r).UserByToken(c.Value)
 }
 
 // requirePermission memastikan request sudah login dan perannya memiliki izin.
@@ -182,7 +237,7 @@ func (srv *Server) requirePermission(w http.ResponseWriter, r *http.Request, per
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "belum login"})
 		return store.User{}, false
 	}
-	allowed, err := srv.store.HasPermission(u.Role, perm)
+	allowed, err := srv.storeFor(r).HasPermission(u.Role, perm)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal memeriksa izin"})
 		return store.User{}, false
