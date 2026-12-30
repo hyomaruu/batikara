@@ -50,7 +50,23 @@ func (srv *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie("session"); err == nil {
 		keepToken = c.Value
 	}
-	res, err := srv.storeFor(r).Restore(*in.Data, keepToken)
+	var limits *store.PlanLimits
+	if srv.registry != nil {
+		meta, err := srv.registry.Meta(srv.tenantSlug(r))
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca metadata tenant"})
+			return
+		}
+		limits = &store.PlanLimits{MaxProducts: meta.MaxProducts, MaxUsers: meta.MaxUsers, MaxLocations: meta.MaxLocations}
+	}
+	res, err := srv.storeFor(r).Restore(*in.Data, keepToken, limits)
+	if errors.Is(err, store.ErrQuotaExceeded) {
+		writeJSON(w, http.StatusForbidden, map[string]any{
+			"error": err.Error(),
+			"code":  "quota_exceeded",
+		})
+		return
+	}
 	if errors.Is(err, store.ErrInvalidBackup) {
 		msg := strings.TrimPrefix(err.Error(), store.ErrInvalidBackup.Error()+": ")
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg})

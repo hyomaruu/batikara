@@ -150,6 +150,106 @@ func TestPatchTenantAccent(t *testing.T) {
 	}
 }
 
+func TestPatchDefaultTenantPlanForbidden(t *testing.T) {
+	srv, reg := newMultiTenantServer(t, "")
+	def, ok := reg.StoreFor("default")
+	if !ok {
+		t.Fatal("default store tidak ada")
+	}
+	if _, err := def.CreateUser("admin", "Admin", "admin", "secret123"); err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	sess, err := def.CreateSession("admin")
+	if err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPatch, "/api/tenants/default", strings.NewReader(`{"plan":"free"}`))
+	req.Header.Set("Cookie", "session="+sess.Token)
+	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusForbidden, rec.Body.String())
+	}
+	meta, err := reg.Meta("default")
+	if err != nil {
+		t.Fatalf("Meta: %v", err)
+	}
+	if meta.Plan != store.PlanEnterprise {
+		t.Fatalf("plan default berubah: %q", meta.Plan)
+	}
+}
+
+func TestPatchTenantNotFoundReturns404(t *testing.T) {
+	srv, reg := newMultiTenantServer(t, "")
+	def, _ := reg.StoreFor("default")
+	if _, err := def.CreateUser("admin", "Admin", "admin", "secret123"); err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	sess, err := def.CreateSession("admin")
+	if err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPatch, "/api/tenants/tidak-ada", strings.NewReader(`{"accent":"indigo"}`))
+	req.Header.Set("Cookie", "session="+sess.Token)
+	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusNotFound, rec.Body.String())
+	}
+}
+
+func TestCreateTenantDuplicateSlug(t *testing.T) {
+	srv, reg := newMultiTenantServer(t, "")
+	def, _ := reg.StoreFor("default")
+	if _, err := def.CreateUser("admin", "Admin", "admin", "secret123"); err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	sess, err := def.CreateSession("admin")
+	if err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/tenants", strings.NewReader(`{"slug":"acme","admin_username":"x","admin_password":"secret123"}`))
+	req.Header.Set("Cookie", "session="+sess.Token)
+	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusBadRequest, rec.Body.String())
+	}
+}
+
+func TestWorkspacePayload(t *testing.T) {
+	srv, reg := newMultiTenantServer(t, "")
+	st, _ := reg.StoreFor("acme")
+	sess, err := st.CreateSession("admin")
+	if err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/workspace", nil)
+	req.Header.Set(HeaderTenantID, "acme")
+	req.Header.Set("Cookie", "session="+sess.Token)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	var out map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if out["slug"] != "acme" || out["plan"] != store.PlanFree || out["accent"] != store.AccentSogan {
+		t.Fatalf("payload = %v", out)
+	}
+	if limits, _ := out["limits"].(map[string]any); limits == nil || limits["products"] == nil {
+		t.Fatalf("limits hilang: %v", out["limits"])
+	}
+	if perms, _ := out["permissions"].([]any); len(perms) == 0 {
+		t.Fatalf("permissions kosong: %v", out["permissions"])
+	}
+}
+
 func TestCreateProductQuotaExceededReturns403(t *testing.T) {
 	srv, reg := newMultiTenantServer(t, "")
 	if _, err := reg.UpdateTenantMeta("acme", store.PlanFree, store.TenantActive, "", &store.PlanLimits{

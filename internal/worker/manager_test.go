@@ -134,6 +134,46 @@ func TestManagerStartIdempotentStopPerTenant(t *testing.T) {
 	mgr.Wait()
 }
 
+func TestManagerStopWaitsForGoroutines(t *testing.T) {
+	mgr := NewManager(context.Background(), nil, 10*time.Millisecond, 3)
+	st := newManagerTestStore(t, "stop")
+	mgr.Start("stop", st)
+	mgr.mu.Lock()
+	tw := mgr.wgs["stop"]
+	mgr.mu.Unlock()
+	if tw == nil {
+		t.Fatal("wg per tenant harus dibuat")
+	}
+
+	stopped := make(chan struct{})
+	go func() {
+		mgr.Stop("stop")
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Stop tidak selesai")
+	}
+	done := make(chan struct{})
+	go func() {
+		tw.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("goroutine worker masih jalan setelah Stop return")
+	}
+	mgr.mu.Lock()
+	n := len(mgr.cancels)
+	_, has := mgr.wgs["stop"]
+	mgr.mu.Unlock()
+	if n != 0 || has {
+		t.Fatalf("state setelah Stop: cancels=%d hasWG=%v", n, has)
+	}
+}
+
 func TestManagerStartZeroCount(t *testing.T) {
 	mgr := NewManager(context.Background(), nil, 10*time.Millisecond, 0)
 	st := newManagerTestStore(t, "zero")

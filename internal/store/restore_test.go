@@ -71,7 +71,7 @@ func TestRestoreReplacesDataAndPersists(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := st.Restore(validRestoreData(), adminToken)
+	res, err := st.Restore(validRestoreData(), adminToken, nil)
 	if err != nil {
 		t.Fatalf("Restore valid gagal: %v", err)
 	}
@@ -132,7 +132,7 @@ func TestRestoreDropsSessionWhenUserMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	data := validRestoreData() // hanya ada admin, budi tidak ada
-	if _, err := st.Restore(data, budiToken); err != nil {
+	if _, err := st.Restore(data, budiToken, nil); err != nil {
 		t.Fatalf("Restore valid gagal: %v", err)
 	}
 	if _, ok := st.UserByToken(budiToken); ok {
@@ -175,7 +175,7 @@ func TestRestoreRejectsInvalidBackupWithoutTouchingState(t *testing.T) {
 			data := validRestoreData()
 			tc.mutate(&data)
 
-			_, err = st.Restore(data, "")
+			_, err = st.Restore(data, "", nil)
 			if !errors.Is(err, ErrInvalidBackup) {
 				t.Fatalf("harap ErrInvalidBackup, dapat %v", err)
 			}
@@ -200,6 +200,21 @@ func TestRestoreRejectsInvalidBackupWithoutTouchingState(t *testing.T) {
 	}
 }
 
+func TestRestoreRejectsQuotaExceeded(t *testing.T) {
+	st, _ := seedStoreForRestore(t)
+	_, err := st.Restore(validRestoreData(), "", &PlanLimits{MaxProducts: 1, MaxUsers: 5, MaxLocations: 1})
+	if !errors.Is(err, ErrQuotaExceeded) {
+		t.Fatalf("err = %v, want ErrQuotaExceeded", err)
+	}
+	prods, err := st.Products()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prods) != 1 || prods[0].Name != "Kain Parang" {
+		t.Fatalf("data seharusnya tidak berubah: %+v", prods)
+	}
+}
+
 func TestRestoreRollsBackWhenSafetyCopyFails(t *testing.T) {
 	st, path := seedStoreForRestore(t)
 	before, err := st.BackupJSON()
@@ -211,7 +226,7 @@ func TestRestoreRollsBackWhenSafetyCopyFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = st.Restore(validRestoreData(), "")
+	_, err = st.Restore(validRestoreData(), "", nil)
 	if err == nil {
 		t.Fatal("Restore seharusnya gagal saat salinan keamanan tidak bisa ditulis")
 	}

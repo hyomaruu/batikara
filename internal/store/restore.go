@@ -25,7 +25,8 @@ type RestoreResult struct {
 // Data lama disalin ke <data.json>.pre-restore.bak sebelum database diubah.
 // Bila validasi, penyalinan, atau transaksi database gagal, data tidak berubah.
 // Sesi milik keepToken dipertahankan hanya jika penggunanya masih ada di backup.
-func (s *Store) Restore(d Data, keepToken string) (RestoreResult, error) {
+// limits opsional (nil = tanpa batas kuota) mencegah restore melebihi kuota paket.
+func (s *Store) Restore(d Data, keepToken string, limits *PlanLimits) (RestoreResult, error) {
 	normalizeData(&d)
 	roles, err := s.roleSet()
 	if err != nil {
@@ -33,6 +34,19 @@ func (s *Store) Restore(d Data, keepToken string) (RestoreResult, error) {
 	}
 	if msg := validateRestoreData(d, roles); msg != "" {
 		return RestoreResult{}, fmt.Errorf("%w: %s", ErrInvalidBackup, msg)
+	}
+	if limits != nil {
+		for _, c := range []struct {
+			n     int
+			limit int
+		}{
+			{len(d.Products), limits.MaxProducts},
+			{len(d.Users), limits.MaxUsers},
+		} {
+			if c.limit > 0 && c.n > c.limit {
+				return RestoreResult{}, fmt.Errorf("%w: jumlah %d melebihi kuota paket %d", ErrQuotaExceeded, c.n, c.limit)
+			}
+		}
 	}
 
 	err = s.withTx(func(tx *sql.Tx) error {

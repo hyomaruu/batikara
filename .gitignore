@@ -2,6 +2,9 @@
 data.db
 data.db-shm
 data.db-wal
+platform.db
+platform.db-shm
+platform.db-wal
 data.json.pre-restore.bak
 
 # Binary hasil build
