@@ -88,6 +88,7 @@ body.role-user #view-products .table-card table { min-width: 800px; }
   .theme-preview { grid-row: 1 / 3; height: 42px; margin: 0; }
   .theme-option strong { margin-top: 0; align-self: end; }
   .theme-option small { align-self: start; }
+  .accent-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 620px) {

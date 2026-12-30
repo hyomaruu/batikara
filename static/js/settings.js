@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { state, resetPrefs } from './state.js';
 import { $, escapeHTML, formatDateTime } from './util.js';
 import { applyRole } from './shell.js';
-import { applyAccent } from './theme.js';
+import { applyAccent, syncAccentControls } from './theme.js';
 import { toastSuccess, toastError, toastInfo } from './toast.js';
 import { setAlert, setBusy } from './product-helpers.js';
 
@@ -180,6 +180,19 @@ function onWorkspaceAccentChange(event) {
   updateTenant(currentTenant(), { accent }, `Warna aksen diubah ke ${label}.`);
 }
 
+function onAccentCardClick(event) {
+  const card = event.target.closest?.('[data-accent-choice]');
+  if (!card) return;
+  const accent = card.dataset.accentChoice;
+  const sel = $id('workspaceAccent');
+  const canManage = sel && !sel.disabled;
+  if (canManage && sel.value !== accent) {
+    sel.value = accent;
+    sel.disabled = true;
+    updateTenant(currentTenant(), { accent }, `Warna aksen diubah ke ${card.querySelector('strong')?.textContent || accent}.`);
+  }
+}
+
 function onTenantAdminClick(event) {
   const btn = event.target.closest?.('[data-tenant-toggle]');
   if (!btn || btn.disabled) return;
@@ -204,7 +217,8 @@ async function loadSettingsData() {
     workspaceCache = null;
     renderWorkspaceError(err?.message || 'Gagal memuat data workspace.');
   }
-  if (workspaceCache) applyAccent(workspaceCache.tenant?.accent || workspaceCache.accent || 'sogan');
+  if (workspaceCache) applyAccent(workspaceCache.tenant?.accent || workspaceCache.accent || 'sogan', false);
+  syncAccentControls();
   await loadTenantList();
 }
 
@@ -444,6 +458,7 @@ export function initSettings(nextHandlers = {}) {
   $id('tenantAdminBody')?.addEventListener('change', onTenantAdminChange);
   $id('tenantAdminBody')?.addEventListener('click', onTenantAdminClick);
   $id('workspaceAccent')?.addEventListener('change', onWorkspaceAccentChange);
+  $id('accentOptions')?.addEventListener('click', onAccentCardClick);
   $id('backupBtn')?.addEventListener('click', downloadBackup);
   $id('restoreBtn')?.addEventListener('click', () => {
     if (state.user?.role !== 'admin') return;

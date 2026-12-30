@@ -19,6 +19,14 @@
   0% { background: var(--accent-soft); }
   100% { background: transparent; }
 }
+@keyframes stockRise {
+  0% { background: var(--ok-bg); box-shadow: inset 3px 0 0 var(--ok); }
+  100% { background: transparent; box-shadow: inset 3px 0 0 transparent; }
+}
+@keyframes stockDrop {
+  0% { background: var(--low-bg); box-shadow: inset 3px 0 0 var(--low); }
+  100% { background: transparent; box-shadow: inset 3px 0 0 transparent; }
+}
 @keyframes shimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
@@ -31,6 +39,30 @@ dialog[open]::backdrop { animation: fadeIn 180ms linear both; }
 .toast { animation: toastIn 220ms var(--ease) both; }
 .toast.is-leaving { animation: toastOut 160ms ease-in both; }
 tr.row-flash { animation: rowFlash 1200ms var(--ease); }
+tr.stock-rise, .p-card.stock-rise { animation: stockRise 1150ms var(--ease); }
+tr.stock-drop, .p-card.stock-drop { animation: stockDrop 1150ms var(--ease); }
+
+/* ===== View transitions (router) ===== */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 240ms; animation-timing-function: var(--ease); }
+::view-transition-old(root) { animation-name: vtOut; }
+::view-transition-new(root) { animation-name: vtIn; }
+@keyframes vtOut { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes vtIn { from { opacity: 0; transform: translateY(6px); } }
+
+/* ===== Skeleton shimmer (warm tones) ===== */
+.skeleton {
+  display: block; border-radius: var(--r-sm); min-height: 12px;
+  background: linear-gradient(100deg, var(--surface-2) 0%, var(--surface-3) 28%, var(--surface-2) 56%, var(--surface-2) 100%);
+  background-size: 220% 100%;
+  animation: shimmer 1.5s var(--ease) infinite;
+}
+.skeleton-line { height: 12px; margin: 6px 0; }
+.skeleton-line.w-40 { width: 40%; }
+.skeleton-line.w-60 { width: 60%; }
+.skeleton-line.w-80 { width: 80%; }
+.skeleton-block { height: 84px; }
+.skeleton-circle { border-radius: 50%; width: 32px; height: 32px; }
+.skeleton-card { padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 
 .progress-fill, .bar-fill { transition: width 480ms var(--ease); }
 .bar-fill { animation: growBar 520ms var(--ease) both; transform-origin: left; }
@@ -46,4 +78,9 @@ tr.row-flash { animation: rowFlash 1200ms var(--ease); }
   }
   .btn.is-loading::after { animation: spin 1.4s linear infinite !important; }
   .p-card:hover, .demo-account:hover { transform: none; }
+  .accent-card:hover { transform: none; }
+  .skeleton { animation: none !important; background: var(--surface-3); }
+  tr.stock-rise, .p-card.stock-rise, tr.stock-drop, .p-card.stock-drop { animation: none !important; }
+  .view.view-enter { animation: none !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }

@@ -4,7 +4,7 @@ try {
   document.documentElement.dataset.theme = d ? 'dark' : 'light';
   const tenant = localStorage.getItem('tenant') || 'default';
   const accent = localStorage.getItem(`kb-accent:${tenant}`);
-  if (['indigo', 'pekalongan', 'keraton'].includes(accent)) {
+  if (['sogan', 'indigo', 'pekalongan', 'keraton'].includes(accent)) {
     document.documentElement.dataset.accent = accent;
   }
 } catch {
