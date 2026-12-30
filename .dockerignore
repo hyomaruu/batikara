@@ -6,3 +6,7 @@ data.db-wal
 data.json.pre-restore.bak
 server.exe
 *.exe
+AGENTS.md
+opencode.json
+.caveman.json
+.opencode

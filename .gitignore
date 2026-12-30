@@ -1,4 +1,4 @@
-﻿# Data runtime (lokal saja, jangan commit)
+# Data runtime (lokal saja, jangan commit)
 data.db
 data.db-shm
 data.db-wal
@@ -18,8 +18,3 @@ Thumbs.db
 # Folder lokal non-proyek (tidak terkait aplikasi)
 skills/
 .opencode/
-
-# Konfigurasi lokal opencode (jangan commit)
-AGENTS.md
-opencode.json
-.caveman.json
