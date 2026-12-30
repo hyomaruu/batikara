@@ -213,12 +213,18 @@ async function loadTenantList() {
   const cur = $id('tenantCurrent');
   if (cur) cur.textContent = currentTenant();
   if (!sel) return;
+  if (!canManageTenants()) {
+    sel.innerHTML = `<option value="${escapeHTML(currentTenant())}">${escapeHTML(currentTenant())}</option>`;
+    sel.value = currentTenant();
+    renderTenantAdmin([], false);
+    return;
+  }
   try {
     const res = await api('/api/tenants');
     const list = Array.isArray(res?.tenants) ? res.tenants : ['default'];
     sel.innerHTML = list.map((t) => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
     sel.value = currentTenant();
-    renderTenantAdmin(Array.isArray(res?.metadata) ? res.metadata : [], canManageTenants());
+    renderTenantAdmin(Array.isArray(res?.metadata) ? res.metadata : [], true);
   } catch {
     sel.innerHTML = `<option value="${escapeHTML(currentTenant())}">${escapeHTML(currentTenant())}</option>`;
     renderTenantAdmin([], false);

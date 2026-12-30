@@ -134,6 +134,18 @@ func TestManagerStartIdempotentStopPerTenant(t *testing.T) {
 	mgr.Wait()
 }
 
+func TestManagerStartZeroCount(t *testing.T) {
+	mgr := NewManager(context.Background(), nil, 10*time.Millisecond, 0)
+	st := newManagerTestStore(t, "zero")
+	mgr.Start("zero", st)
+	mgr.mu.Lock()
+	n := len(mgr.cancels)
+	mgr.mu.Unlock()
+	if n != 0 {
+		t.Fatalf("count 0 tidak boleh mendaftarkan tenant: cancels=%d", n)
+	}
+}
+
 func TestManagerWaitOnParentCancel(t *testing.T) {
 	parent, cancel := context.WithCancel(context.Background())
 	mgr := NewManager(parent, nil, 10*time.Millisecond, 2)

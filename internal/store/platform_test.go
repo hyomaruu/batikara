@@ -63,6 +63,104 @@ func TestPlatformDBPersistence(t *testing.T) {
 	}
 }
 
+func TestPlatformDBLegacyAccentMigration(t *testing.T) {
+	dir := t.TempDir()
+	seed := `{"users":[],"products":[],"movements":[]}`
+	if err := os.WriteFile(filepath.Join(dir, "data.json"), []byte(seed), 0644); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := openDB(filepath.Join(dir, "platform.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := legacy.Exec(`CREATE TABLE tenants (
+		slug TEXT PRIMARY KEY,
+		name TEXT NOT NULL DEFAULT '',
+		plan TEXT NOT NULL DEFAULT 'free',
+		status TEXT NOT NULL DEFAULT 'active',
+		max_products INTEGER NOT NULL DEFAULT 0,
+		max_users INTEGER NOT NULL DEFAULT 0,
+		max_locations INTEGER NOT NULL DEFAULT 0,
+		created_at TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := legacy.Exec(`INSERT INTO tenants (slug, name, plan, status, created_at, updated_at) VALUES ('default','Default','enterprise','active','now','now')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := legacy.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := NewTenantRegistry(dir)
+	if err != nil {
+		t.Fatalf("NewTenantRegistry: %v", err)
+	}
+	defer func() { _ = reg.Close() }()
+	meta, err := reg.Meta("default")
+	if err != nil {
+		t.Fatalf("Meta: %v", err)
+	}
+	if meta.Accent != AccentSogan {
+		t.Fatalf("accent = %q, want %q", meta.Accent, AccentSogan)
+	}
+}
+
+func TestUpdateTenantMetaEmptyAccentInherits(t *testing.T) {
+	dir := t.TempDir()
+	seed := `{"users":[],"products":[],"movements":[]}`
+	if err := os.WriteFile(filepath.Join(dir, "data.json"), []byte(seed), 0644); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := NewTenantRegistry(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reg.Close() }()
+	if _, err := reg.CreateTenant("acme", "admin", "Admin", "secret123"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reg.UpdateTenantMeta("acme", "", "", AccentIndigo, nil); err != nil {
+		t.Fatalf("set accent: %v", err)
+	}
+	got, err := reg.UpdateTenantMeta("acme", PlanPro, "", "", nil)
+	if err != nil {
+		t.Fatalf("UpdateTenantMeta: %v", err)
+	}
+	if got.Accent != AccentIndigo {
+		t.Fatalf("accent = %q, want warisan %q", got.Accent, AccentIndigo)
+	}
+	if got.MaxProducts != 1000 || got.MaxUsers != 15 || got.MaxLocations != 5 {
+		t.Fatalf("limit tidak dihitung ulang untuk pro: %+v", got)
+	}
+}
+
+func TestUpdateTenantMetaDefaultPlanLocked(t *testing.T) {
+	dir := t.TempDir()
+	seed := `{"users":[],"products":[],"movements":[]}`
+	if err := os.WriteFile(filepath.Join(dir, "data.json"), []byte(seed), 0644); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := NewTenantRegistry(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reg.Close() }()
+	if _, err := reg.UpdateTenantMeta("default", PlanFree, "", "", nil); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("ubah plan default err = %v, want ErrForbidden", err)
+	}
+	if _, err := reg.UpdateTenantMeta("default", "", "", "", &PlanLimits{MaxProducts: 5}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("ubah limit default err = %v, want ErrForbidden", err)
+	}
+	meta, err := reg.UpdateTenantMeta("default", "", "", AccentKeraton, nil)
+	if err != nil {
+		t.Fatalf("accent default harus boleh: %v", err)
+	}
+	if meta.Plan != PlanEnterprise || meta.Accent != AccentKeraton {
+		t.Fatalf("meta default = %+v", meta)
+	}
+}
+
 func TestUsageCountsAndStoreQuota(t *testing.T) {
 	st, _ := newTestStore(t)
 	if _, err := st.CreateProduct(ProductInput{Name: "Kain A", Category: "Kain"}, "admin", 1); err != nil {

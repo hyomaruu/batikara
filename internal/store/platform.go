@@ -193,8 +193,13 @@ func (r *TenantRegistry) UpdateTenantMeta(slug, plan, status, accent string, lim
 	if !validTenantStatus(status) {
 		return TenantMeta{}, fmt.Errorf("status tidak valid: %q", status)
 	}
-	if slug == "default" && status == TenantSuspended {
-		return TenantMeta{}, fmt.Errorf("%w: tenant default tidak dapat dinonaktifkan", ErrForbidden)
+	if slug == "default" {
+		if status == TenantSuspended {
+			return TenantMeta{}, fmt.Errorf("%w: tenant default tidak dapat dinonaktifkan", ErrForbidden)
+		}
+		if plan != cur.Plan || (limits != nil && (limits.MaxProducts != cur.MaxProducts || limits.MaxUsers != cur.MaxUsers || limits.MaxLocations != cur.MaxLocations)) {
+			return TenantMeta{}, fmt.Errorf("%w: paket dan kuota tenant default tidak dapat diubah", ErrForbidden)
+		}
 	}
 	if accent == "" {
 		accent = cur.Accent

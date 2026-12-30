@@ -20,7 +20,8 @@ Aplikasi web katalog/inventaris batik berbasis Go (hanya stdlib + SQLite) dengan
 - **Retur/refund** — retur atas order (qty tidak boleh melebihi terjual−sudah diretur), opsional restock ke lokasi asal order dan/atau refund rupiah yang mengurangi piutang.
 - **Diskon & pajak order** — `discount` rupiah dan `tax_rate_bps` (basis poin) dihitung server: total = subtotal − diskon + pajak (pajak atas subtotal−diskon, pembulatan rupiah).
 - **Laporan laba-rugi** (`GET /api/reports/profit-loss`) — atas order paid: revenue, diskon, pajak, refund, COGS dari snapshot cost per item, gross profit.
-- **Multi-tenant (DB per tenant)** — header `X-Tenant-Id` memilih database tenant (`tenants/<slug>/`); tanpa header = tenant default (file lama tetap berlaku). Buat tenant via `POST /api/tenants` (izin `tenant.manage`); frontend mengirim header dari `localStorage.tenant`. Data antar-tenant terisolasi penuh.
+- **Multi-tenant (DB per tenant)** — header `X-Tenant-Id` atau subdomain (`APP_BASE_DOMAIN`) memilih database tenant (`tenants/<slug>/`); tanpa header = tenant default. Metadata tenant (plan, status, accent, kuota) disimpan di `platform.db`. Buat tenant via `POST /api/tenants`, ubah via `PATCH /api/tenants/{slug}` (izin `tenant.manage`, hanya dari tenant default). Tenant default tidak bisa dinonaktifkan atau diubah plan/kuotanya. Frontend mengirim header dari `localStorage.tenant`. Data antar-tenant terisolasi penuh.
+- **Preset aksen** — `sogan` (bawaan), `indigo`, `pekalongan`, `keraton`; diatur lewat `PATCH /api/tenants/{slug}` field `accent`. Information workspace tersedia di `GET /api/workspace`.
 - **Backup & restore** — ekspor backup JSON (`/api/backup`) dan restore terkonfirmasi (`/api/restore`); data lama disalin ke `data.json.pre-restore.bak` sebelum ditimpa.
 
 - **Router SPA + deep link** — hash router (`#/products?q=&status=&page=`, `#/products/{id}`, `#/orders/{id}`); filter produk tersinkron ke hash (replace), navigasi view memakai push; back/forward bekerja.
@@ -111,6 +112,8 @@ data.db                   database SQLite (runtime, tidak di-commit)
 | GET/POST | `/api/returns` | `customer.read` / `return.write` | daftar / buat retur-refund |
 | GET | `/api/reports/profit-loss?from=&to=` | `report.pl` | laporan laba-rugi |
 | GET/POST | `/api/tenants` | `tenant.manage` | daftar / buat tenant (header `X-Tenant-Id`) |
+| PATCH | `/api/tenants/{slug}` | `tenant.manage` | ubah plan/status/accent/kuota tenant |
+| GET | `/api/workspace` | login | info tenant, kuota, limit, izin |
 | GET | `/api/backup` | `backup.export` | unduh backup JSON |
 | POST | `/api/restore` | `backup.restore` | restore dari backup (confirm: true) |
 | GET/POST | `/api/jobs` | `report.read` | daftar job async / enqueue (`report.daily`, stock.low, `report.recap`) |
