@@ -34,7 +34,6 @@ func (srv *Server) handleOrdersDispatch(w http.ResponseWriter, r *http.Request) 
 func (srv *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 	actor, ok := srv.requirePermission(w, r, store.PermOrderCreate)
 	if !ok {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "belum login"})
 		return
 	}
 	var in store.OrderInput
@@ -73,7 +72,7 @@ func (srv *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 	if replayed {
 		w.Header().Set("Idempotent-Replayed", "true")
 	} else {
-		srv.storeFor(r).RecordActivity(actor.Username, "order.create", fmt.Sprintf("%s Â· %s Â· %d item", order.Code, order.Customer, len(order.Items)))
+		srv.storeFor(r).RecordActivity(actor.Username, "order.create", fmt.Sprintf("%s · %s · %d item", order.Code, order.Customer, len(order.Items)))
 	}
 	writeJSON(w, http.StatusCreated, order)
 }
