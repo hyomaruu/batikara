@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -25,6 +26,11 @@ func (srv *Server) handleStockEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	flusher, ok := w.(http.Flusher)
 	if !ok {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "streaming tidak didukung"})
+		return
+	}
+	rc := http.NewResponseController(w)
+	if err := rc.SetWriteDeadline(time.Time{}); err != nil && !errors.Is(err, http.ErrNotSupported) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "streaming tidak didukung"})
 		return
 	}
