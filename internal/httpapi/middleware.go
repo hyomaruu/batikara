@@ -77,6 +77,8 @@ func (srv *Server) requestLogger(next http.Handler) http.Handler {
 		w.Header().Set(HeaderCorrelationID, cid)
 		r = r.WithContext(logging.WithCorrelationID(r.Context(), cid))
 		rec := &statusRecorder{ResponseWriter: w}
+		srv.metrics.inFlight.Add(1)
+		defer srv.metrics.inFlight.Add(-1)
 		next.ServeHTTP(rec, r)
 		status := rec.status
 		if status == 0 {

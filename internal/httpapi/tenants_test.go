@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"batikara/internal/store"
 )
@@ -247,6 +248,173 @@ func TestWorkspacePayload(t *testing.T) {
 	}
 	if perms, _ := out["permissions"].([]any); len(perms) == 0 {
 		t.Fatalf("permissions kosong: %v", out["permissions"])
+	}
+}
+
+func TestDeleteTenant(t *testing.T) {
+	srv, reg := newMultiTenantServer(t, "")
+	def, _ := reg.StoreFor("default")
+	if _, err := def.CreateUser("admin", "Admin", "admin", "secret123"); err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	sess, err := def.CreateSession("admin")
+	if err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	del := func(slug string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodDelete, "/api/tenants/"+slug, nil)
+		req.Header.Set("Cookie", "session="+sess.Token)
+		req.Header.Set("X-CSRF-Token", sess.CSRFToken)
+		rec := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := del("acme"); rec.Code != http.StatusOK {
+		t.Fatalf("delete acme status = %d, want 200; body=%s", rec.Code, rec.Body.String())
+	}
+	if _, ok := reg.StoreFor("acme"); ok {
+		t.Fatal("tenant acme masih ada di registry")
+	}
+	if _, err := reg.Meta("acme"); err == nil {
+		t.Fatal("metadata acme masih ada")
+	}
+	if rec := del("acme"); rec.Code != http.StatusNotFound {
+		t.Fatalf("delete ulang status = %d, want 404; body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := del("default"); rec.Code != http.StatusForbidden {
+		t.Fatalf("delete default status = %d, want 403; body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestResolveTenantSlugEdges(t *testing.T) {
+	cases := []struct {
+		name, base, host, path, header, want string
+	}{
+		{"tanpa base domain", "", "acme.example.com", "/api/data", "", "default"},
+		{"host asing", "example.com", "evil.org", "/api/data", "", "default"},
+		{"host tanpa subdomain", "example.com", "example.com", "/api/data", "", "default"},
+		{"subdomain sama dengan base", "example.com", ".example.com", "/api/data", "", "default"},
+		{"subdomain huruf besar + port", "example.com", "ACME.Example.COM:8080", "/api/data", "", "acme"},
+		{"trailing dot", "example.com", "acme.example.com.", "/api/data", "", "acme"},
+		{"header menang atas subdomain", "example.com", "acme.example.com", "/api/data", "lain", "lain"},
+		{"query tenant hanya /api/events", "example.com", "example.com", "/api/events", "", "default"},
+		{"query tenant /api/events", "example.com", "example.com", "/api/events?tenant=acme", "", "acme"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			srv, _ := newMultiTenantServer(t, c.base)
+			req := httptest.NewRequest(http.MethodGet, c.path, nil)
+			req.Host = c.host
+			if c.header != "" {
+				req.Header.Set(HeaderTenantID, c.header)
+			}
+			if got := srv.resolveTenantSlug(req); got != c.want {
+				t.Fatalf("slug = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestTenantsListPagination(t *testing.T) {
+	srv, reg := newMultiTenantServer(t, "")
+	for _, slug := range []string{"beta", "gamma"} {
+		if _, err := reg.CreateTenant(slug, "admin", "Admin", "secret123"); err != nil {
+			t.Fatalf("CreateTenant %s: %v", slug, err)
+		}
+	}
+	def, _ := reg.StoreFor("default")
+	if _, err := def.CreateUser("admin", "Admin", "admin", "secret123"); err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	sess, err := def.CreateSession("admin")
+	if err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	get := func(q string) map[string]any {
+		req := httptest.NewRequest(http.MethodGet, "/api/tenants"+q, nil)
+		req.Header.Set("Cookie", "session="+sess.Token)
+		rec := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d; body=%s", rec.Code, rec.Body.String())
+		}
+		var out map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		return out
+	}
+	all := get("")
+	if total, _ := all["total"].(float64); total != 4 {
+		t.Fatalf("total = %v, want 4", all["total"])
+	}
+	if l, _ := all["tenants"].([]any); len(l) != 4 {
+		t.Fatalf("tenants = %v", all["tenants"])
+	}
+	page := get("?limit=2&offset=2")
+	ts, _ := page["tenants"].([]any)
+	if len(ts) != 2 || ts[0] != "default" || ts[1] != "gamma" {
+		t.Fatalf("page = %v", page["tenants"])
+	}
+	if off, _ := page["offset"].(float64); off != 2 {
+		t.Fatalf("offset = %v", page["offset"])
+	}
+	metas, _ := page["metadata"].([]any)
+	if len(metas) != 2 {
+		t.Fatalf("metadata page len = %d", len(metas))
+	}
+	tail := get("?limit=10&offset=10")
+	if tailList, _ := tail["tenants"].([]any); len(tailList) != 0 {
+		t.Fatalf("offset lewat total = %v", tail["tenants"])
+	}
+}
+
+func TestMetricsPrefixAndInFlight(t *testing.T) {
+	srv, _ := newMultiTenantServer(t, "")
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+
+	m := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(m, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if m.Code != http.StatusOK {
+		t.Fatalf("status = %d", m.Code)
+	}
+	body := m.Body.String()
+	if !strings.Contains(body, "batikara_http_requests_total ") {
+		t.Fatalf("prefix batikara hilang: %s", body)
+	}
+	if strings.Contains(body, "web_json_login_") {
+		t.Fatalf("prefix lama masih ada: %s", body)
+	}
+	if !strings.Contains(body, "batikara_http_in_flight 1") {
+		t.Fatalf("in_flight saat /metrics = 1 (request itu sendiri): %s", body)
+	}
+	if v := srv.metrics.inFlight.Load(); v != 0 {
+		t.Fatalf("inFlight = %d setelah /metrics, want 0", v)
+	}
+
+	var seen int64
+	block := make(chan struct{})
+	h := srv.requestLogger(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = srv.metrics.inFlight.Load()
+		close(block)
+	}))
+	go h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	select {
+	case <-block:
+	case <-time.After(5 * time.Second):
+		t.Fatal("handler tidak dipanggil")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for srv.metrics.inFlight.Load() != 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("inFlight = %d setelah request selesai", srv.metrics.inFlight.Load())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if seen != 1 {
+		t.Fatalf("inFlight saat request = %d, want 1", seen)
 	}
 }
 

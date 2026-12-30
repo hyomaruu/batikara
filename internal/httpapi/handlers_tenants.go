@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"batikara/internal/store"
@@ -30,7 +31,44 @@ func (srv *Server) handleTenantsDispatch(w http.ResponseWriter, r *http.Request)
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca metadata tenant"})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"tenants": srv.registry.Slugs(), "metadata": metas})
+		slugList := srv.registry.Slugs()
+		offset, limit := 0, 50
+		if v := r.URL.Query().Get("offset"); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+				offset = n
+			}
+		}
+		if v := r.URL.Query().Get("limit"); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 200 {
+				limit = n
+			}
+		}
+		total := len(slugList)
+		if offset > total {
+			offset = total
+		}
+		end := offset + limit
+		if end > total {
+			end = total
+		}
+		pageSlugs := slugList[offset:end]
+		metaSet := make(map[string]store.TenantMeta, len(metas))
+		for _, m := range metas {
+			metaSet[m.Slug] = m
+		}
+		pageMetas := make([]store.TenantMeta, 0, len(pageSlugs))
+		for _, s := range pageSlugs {
+			if m, ok := metaSet[s]; ok {
+				pageMetas = append(pageMetas, m)
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"tenants":  pageSlugs,
+			"metadata": pageMetas,
+			"total":    total,
+			"offset":   offset,
+			"limit":    limit,
+		})
 	case http.MethodPost:
 		actor, ok := srv.requirePermission(w, r, store.PermTenantManage)
 		if !ok {
@@ -93,7 +131,7 @@ func (srv *Server) handleTenantItem(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "hanya dapat diakses dari tenant default"})
 		return
 	}
-	if r.Method != http.MethodPatch {
+	if r.Method != http.MethodPatch && r.Method != http.MethodDelete {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method tidak diizinkan"})
 		return
 	}
@@ -105,6 +143,22 @@ func (srv *Server) handleTenantItem(w http.ResponseWriter, r *http.Request) {
 	}
 	actor, ok := srv.requirePermission(w, r, store.PermTenantManage)
 	if !ok {
+		return
+	}
+	if r.Method == http.MethodDelete {
+		if err := srv.registry.DeleteTenant(slug); errors.Is(err, store.ErrNotFound) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "tenant tidak ditemukan"})
+			return
+		} else if errors.Is(err, store.ErrForbidden) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+			return
+		} else if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menghapus tenant"})
+			return
+		}
+		srv.tenantStopped(slug)
+		srv.storeFor(r).RecordActivity(actor.Username, "tenant.delete", slug)
+		writeJSON(w, http.StatusOK, map[string]any{"deleted": slug})
 		return
 	}
 	var in struct {

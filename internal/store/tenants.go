@@ -170,6 +170,32 @@ func (r *TenantRegistry) CreateTenant(slug, adminUsername, adminName, adminPassw
 	return st, nil
 }
 
+// DeleteTenant menghapus tenant (store, metadata, dan folder data). Tenant default ditolak.
+func (r *TenantRegistry) DeleteTenant(slug string) error {
+	slug = strings.TrimSpace(strings.ToLower(slug))
+	if !ValidTenantSlug(slug) {
+		return fmt.Errorf("%w: slug tenant tidak valid", ErrForbidden)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	st, ok := r.stores[slug]
+	if !ok {
+		return ErrNotFound
+	}
+	if _, err := r.platform.Exec(`DELETE FROM tenants WHERE slug = ?`, slug); err != nil {
+		return err
+	}
+	delete(r.stores, slug)
+	if err := st.Close(); err != nil {
+		return err
+	}
+	dir := filepath.Join(r.root, "tenants", slug)
+	if err := os.RemoveAll(dir); err != nil {
+		return err
+	}
+	return nil
+}
+
 // Close menutup seluruh store tenant dan platform.db.
 func (r *TenantRegistry) Close() error {
 	r.mu.RLock()

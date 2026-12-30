@@ -12,7 +12,7 @@ Aplikasi web katalog/inventaris batik berbasis Go (hanya stdlib + SQLite) dengan
   - Sesi persisten di SQLite (token disimpan sebagai hash, TTL 12 jam), revoke saat logout/hapus user/restore.
   - **CSRF**: cookie `csrf_token` + header `X-CSRF-Token` wajib untuk semua mutasi (kecuali login); sesi lama pulih otomatis via `GET /api/csrf`.
   - **Lockout login**: 5× gagal dalam 15 menit per username+IP → terkunci 15 menit (HTTP 429 + `Retry-After`).
-  - **Audit persisten** — termasuk percobaan login (`login.failed`, `login.locked`); retensi 50 entri / 30 hari, purga khusus admin.
+  - **Audit persisten** — termasuk percobaan login (`login.failed`, `login.locked`) dan aksi tenant (`tenant.create`, `tenant.update`, `tenant.delete`); retensi 50 entri / 30 hari, purga khusus admin.
 - **RBAC granular** — 16 permission per aksi (`product.read/write/delete`, `stock.adjust`, `order.read/create/status`, `user.read/write/delete`, `role.manage`, `report.read`, `backup.export/restore`, `activity.read/purge`). Peran bawaan `admin` (semua izin) dan `user`; peran kustom dapat dibuat/diubah lewat `/api/roles`.
 - **Multi-gudang/multi-toko** — lokasi (gudang/toko) dengan stok per lokasi; total produk = jumlah semua lokasi. **Transfer stok** antar lokasi tercatat sebagai dua mutasi (out/in) per lokasi.
 - **Supplier & purchase order (PO)** — PO draft → diterima menambah stok lokasi tujuan + mutasi masuk; penerimaan ganda ditolak.
@@ -20,7 +20,7 @@ Aplikasi web katalog/inventaris batik berbasis Go (hanya stdlib + SQLite) dengan
 - **Retur/refund** — retur atas order (qty tidak boleh melebihi terjual−sudah diretur), opsional restock ke lokasi asal order dan/atau refund rupiah yang mengurangi piutang.
 - **Diskon & pajak order** — `discount` rupiah dan `tax_rate_bps` (basis poin) dihitung server: total = subtotal − diskon + pajak (pajak atas subtotal−diskon, pembulatan rupiah).
 - **Laporan laba-rugi** (`GET /api/reports/profit-loss`) — atas order paid: revenue, diskon, pajak, refund, COGS dari snapshot cost per item, gross profit.
-- **Multi-tenant (DB per tenant)** — header `X-Tenant-Id` atau subdomain (`APP_BASE_DOMAIN`) memilih database tenant (`tenants/<slug>/`); tanpa header = tenant default. Metadata tenant (plan, status, accent, kuota) disimpan di `platform.db`. Buat tenant via `POST /api/tenants`, ubah via `PATCH /api/tenants/{slug}` (izin `tenant.manage`, hanya dari tenant default). Tenant default tidak bisa dinonaktifkan atau diubah plan/kuotanya. Frontend mengirim header dari `localStorage.tenant`. Data antar-tenant terisolasi penuh.
+- **Multi-tenant (DB per tenant)** — header `X-Tenant-Id` atau subdomain (`APP_BASE_DOMAIN`) memilih database tenant (`tenants/<slug>/`); tanpa header = tenant default. Metadata tenant (plan, status, accent, kuota) disimpan di `platform.db`. Buat tenant via `POST /api/tenants`, ubah via `PATCH /api/tenants/{slug}`, hapus via `DELETE /api/tenants/{slug}` (izin `tenant.manage`, hanya dari tenant default). Daftar tenant dipaginasi (`limit`/`offset`). Tenant default tidak bisa dihapus/dinonaktifkan atau diubah plan/kuotanya. Frontend mengirim header dari `localStorage.tenant`. Data antar-tenant terisolasi penuh.
 - **Preset aksen** — `sogan` (bawaan), `indigo`, `pekalongan`, `keraton`; diatur lewat `PATCH /api/tenants/{slug}` field `accent`. Information workspace tersedia di `GET /api/workspace`.
 - **Backup & restore** — ekspor backup JSON (`/api/backup`) dan restore terkonfirmasi (`/api/restore`); data lama disalin ke `data.json.pre-restore.bak` sebelum ditimpa.
 
@@ -111,8 +111,8 @@ data.db                   database SQLite (runtime, tidak di-commit)
 | GET | `/api/receivables`, POST `/api/receivables/{order_id}/settle` | `receivable.read` / `receivable.write` | piutang terbuka / pelunasan |
 | GET/POST | `/api/returns` | `customer.read` / `return.write` | daftar / buat retur-refund |
 | GET | `/api/reports/profit-loss?from=&to=` | `report.pl` | laporan laba-rugi |
-| GET/POST | `/api/tenants` | `tenant.manage` | daftar / buat tenant (header `X-Tenant-Id`) |
-| PATCH | `/api/tenants/{slug}` | `tenant.manage` | ubah plan/status/accent/kuota tenant |
+| GET/POST | `/api/tenants` | `tenant.manage` | daftar (paginasi `limit`/`offset`) / buat tenant (header `X-Tenant-Id`) |
+| PATCH/DELETE | `/api/tenants/{slug}` | `tenant.manage` | ubah plan/status/accent/kuota / hapus tenant (default ditolak) |
 | GET | `/api/workspace` | login | info tenant, kuota, limit, izin |
 | GET | `/api/backup` | `backup.export` | unduh backup JSON |
 | POST | `/api/restore` | `backup.restore` | restore dari backup (confirm: true) |
@@ -141,7 +141,7 @@ Image distroless multi-stage; data (SQLite) di volume `/app`. Healthcheck memaka
 - **Worker/jobs**: antrean persisten di tabel `jobs` diproses goroutine worker (poll per `APP_WORKER_POLL`); retry maks 3× lalu `failed`. Job yang tertinggal saat crash di-requeue otomatis saat worker start.
 - **API berversi**: semua rute juga tersedia di bawah `/api/v1/...` (mis. `/api/v1/api/products`); rute lama tanpa prefix tetap berfungsi.
 - **Health**: `/healthz` = proses hidup; `/readyz` = DB bisa diakses (untuk readiness probe).
-- **Metrics**: `/metrics` format Prometheus (total request, error 5xx, in-flight, per-route dengan label `{id}` ternormalisasi).
+- **Metrics**: `/metrics` format Prometheus prefix `batikara_*` (total request, error 5xx, in-flight, per-route dengan label `{id}` ternormalisasi).
 
 ## Catatan keamanan
 
