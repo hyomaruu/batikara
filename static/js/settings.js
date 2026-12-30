@@ -1,9 +1,10 @@
 ﻿/* ===== Settings view: profile, theme handled by theme.js, local prefs ===== */
 import { api } from './api.js';
 import { state, resetPrefs } from './state.js';
-import { $, formatDateTime } from './util.js';
+import { $, escapeHTML, formatDateTime } from './util.js';
 import { applyRole } from './shell.js';
-import { toastSuccess, toastError } from './toast.js';
+import { applyAccent } from './theme.js';
+import { toastSuccess, toastError, toastInfo } from './toast.js';
 import { setAlert, setBusy } from './product-helpers.js';
 
 const LAST_LOGIN_PREFIX = 'kb-last-login:';
@@ -41,6 +42,172 @@ function currentTenant() {
   try { return localStorage.getItem('tenant') || 'default'; } catch { return 'default'; }
 }
 
+let workspaceCache = null;
+
+function canManageTenants() {
+  return currentTenant() === 'default'
+    && Array.isArray(workspaceCache?.permissions)
+    && workspaceCache.permissions.includes('tenant.manage');
+}
+
+function quotaRow(label, used, limit) {
+  const u = Number(used) || 0;
+  const lim = Number(limit) || 0;
+  const unlimited = lim <= 0;
+  const pct = unlimited ? 0 : Math.min(100, Math.round((u / lim) * 100));
+  const fillClass = unlimited ? '' : u >= lim ? ' is-out' : pct >= 80 ? ' is-low' : '';
+  const valueText = unlimited ? `${u} / Tak terbatas` : `${u} / ${lim}`;
+  const bar = unlimited
+    ? '<div class="progress" aria-hidden="true"><span class="progress-fill" style="width:0%"></span></div>'
+    : `<div class="progress" role="progressbar" aria-label="Kuota ${escapeHTML(label)}" aria-valuemin="0" aria-valuemax="${lim}" aria-valuenow="${Math.min(u, lim)}"><span class="progress-fill${fillClass}" style="width:${pct}%"></span></div>`;
+  return `<div class="quota-row"><div class="quota-head"><span>${escapeHTML(label)}</span><span>${escapeHTML(valueText)}</span></div>${bar}</div>`;
+}
+
+function renderWorkspace() {
+  const ws = workspaceCache;
+  if (!ws) return;
+  const tenant = ws.tenant || ws;
+  const usage = ws.usage || {};
+  const limits = ws.limits || {
+    products: tenant.max_products,
+    users: tenant.max_users,
+    locations: tenant.max_locations,
+  };
+  const plan = String(tenant.plan || 'free').toLowerCase();
+  const status = String(tenant.status || 'active').toLowerCase();
+  const accent = String(tenant.accent || 'sogan').toLowerCase();
+  const nameEl = $id('workspaceName');
+  const slugEl = $id('workspaceSlug');
+  const planEl = $id('workspacePlan');
+  const statusEl = $id('workspaceStatus');
+  const quotaEl = $id('workspaceQuota');
+  const accentEl = $id('workspaceAccent');
+  const accentHint = $id('workspaceAccentHint');
+  const canManage = canManageTenants();
+  if (accentEl) {
+    accentEl.value = accent;
+    accentEl.disabled = !canManage;
+  }
+  if (accentHint) {
+    accentHint.textContent = canManage
+      ? 'Preset diterapkan ke seluruh tombol, tab aktif, dan indikator.'
+      : 'Hanya pengelola tenant default yang dapat mengubah aksen.';
+  }
+  if (nameEl) nameEl.textContent = tenant.name || tenant.slug || '—';
+  if (slugEl) slugEl.textContent = tenant.slug || '—';
+  if (planEl) {
+    planEl.textContent = plan;
+    planEl.className = 'tag tag-outline';
+  }
+  if (statusEl) {
+    statusEl.textContent = status;
+    statusEl.className = `tag ${status === 'active' ? 'tag-admin' : 'tag-danger'}`;
+  }
+  if (quotaEl) {
+    quotaEl.innerHTML = [
+      quotaRow('Produk', usage.products, limits.products ?? tenant.max_products),
+      quotaRow('Pengguna', usage.users, limits.users ?? tenant.max_users),
+      quotaRow('Lokasi', usage.locations, limits.locations ?? tenant.max_locations),
+    ].join('');
+  }
+}
+
+function renderWorkspaceError(message) {
+  setAlert('workspaceError', message);
+  for (const id of ['workspaceName', 'workspaceSlug', 'workspacePlan', 'workspaceStatus']) {
+    const el = $id(id);
+    if (el) el.textContent = '—';
+  }
+  const quotaEl = $id('workspaceQuota');
+  if (quotaEl) quotaEl.innerHTML = '';
+}
+
+function renderTenantAdmin(metas = [], show = false) {
+  const panel = $id('tenantAdminPanel');
+  const body = $id('tenantAdminBody');
+  if (!panel || !body) return;
+  panel.classList.toggle('hidden', !show);
+  if (!show) {
+    body.innerHTML = '';
+    return;
+  }
+  setAlert('tenantAdminError', '');
+  const plans = ['free', 'pro', 'enterprise'];
+  body.innerHTML = metas.map((t) => {
+    const slug = String(t.slug || '');
+    const status = t.status === 'suspended' ? 'suspended' : 'active';
+    const options = plans.map((p) => `<option value="${p}"${p === t.plan ? ' selected' : ''}>${p}</option>`).join('');
+    const isDefault = slug === 'default';
+    const actionLabel = status === 'active' ? 'Nonaktifkan' : 'Aktifkan';
+    const disabled = isDefault && status === 'active'
+      ? ' disabled title="Tenant default tidak dapat dinonaktifkan"'
+      : '';
+    return `<tr>
+      <td><strong>${escapeHTML(t.name || slug)}</strong><span class="cell-sub mono">${escapeHTML(slug)}</span></td>
+      <td><select data-tenant-plan="${escapeHTML(slug)}" aria-label="Paket tenant ${escapeHTML(slug)}">${options}</select></td>
+      <td><span class="tag ${status === 'active' ? 'tag-admin' : 'tag-danger'}">${escapeHTML(status)}</span></td>
+      <td class="num"><button type="button" class="btn btn-sm ${status === 'active' ? 'btn-danger-ghost' : 'btn-outline'}" data-tenant-toggle="${escapeHTML(slug)}" data-tenant-status="${status}"${disabled}>${actionLabel}</button></td>
+    </tr>`;
+  }).join('');
+}
+
+async function updateTenant(slug, body, successMessage) {
+  try {
+    await api(`/api/tenants/${encodeURIComponent(slug)}`, { method: 'PATCH', body });
+    toastSuccess(successMessage);
+  } catch (err) {
+    toastError(err?.message || 'Gagal memperbarui tenant.');
+  }
+  await loadSettingsData();
+}
+
+function onTenantAdminChange(event) {
+  const sel = event.target.closest?.('[data-tenant-plan]');
+  if (!sel) return;
+  const slug = sel.dataset.tenantPlan;
+  const plan = sel.value;
+  sel.disabled = true;
+  updateTenant(slug, { plan }, `Paket tenant "${slug}" diubah ke ${plan}.`);
+}
+
+function onWorkspaceAccentChange(event) {
+  const sel = event.target;
+  if (!sel || sel.id !== 'workspaceAccent' || sel.disabled) return;
+  const accent = sel.value;
+  const label = sel.options[sel.selectedIndex]?.textContent || accent;
+  applyAccent(accent);
+  sel.disabled = true;
+  updateTenant(currentTenant(), { accent }, `Warna aksen diubah ke ${label}.`);
+}
+
+function onTenantAdminClick(event) {
+  const btn = event.target.closest?.('[data-tenant-toggle]');
+  if (!btn || btn.disabled) return;
+  const slug = btn.dataset.tenantToggle;
+  const next = btn.dataset.tenantStatus === 'active' ? 'suspended' : 'active';
+  if (next === 'suspended' && !window.confirm(`Nonaktifkan tenant "${slug}"? Workspace tidak dapat diakses sementara.`)) {
+    return;
+  }
+  btn.disabled = true;
+  const message = next === 'suspended'
+    ? `Tenant "${slug}" dinonaktifkan.`
+    : `Tenant "${slug}" diaktifkan kembali.`;
+  updateTenant(slug, { status: next }, message);
+}
+
+async function loadSettingsData() {
+  try {
+    workspaceCache = await api('/api/workspace');
+    setAlert('workspaceError', '');
+    renderWorkspace();
+  } catch (err) {
+    workspaceCache = null;
+    renderWorkspaceError(err?.message || 'Gagal memuat data workspace.');
+  }
+  if (workspaceCache) applyAccent(workspaceCache.tenant?.accent || workspaceCache.accent || 'sogan');
+  await loadTenantList();
+}
+
 async function loadTenantList() {
   const sel = $id('tenantSelect');
   const cur = $id('tenantCurrent');
@@ -51,8 +218,10 @@ async function loadTenantList() {
     const list = Array.isArray(res?.tenants) ? res.tenants : ['default'];
     sel.innerHTML = list.map((t) => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
     sel.value = currentTenant();
+    renderTenantAdmin(Array.isArray(res?.metadata) ? res.metadata : [], canManageTenants());
   } catch {
     sel.innerHTML = `<option value="${escapeHTML(currentTenant())}">${escapeHTML(currentTenant())}</option>`;
+    renderTenantAdmin([], false);
   }
 }
 
@@ -112,7 +281,7 @@ export function renderSettings() {
   const roleEl = $id('setRole');
   const nameEl = $id('setName');
   const lastEl = $id('lastLogin');
-  if (usernameEl) usernameEl.textContent = user.username || 'â€”';
+  if (usernameEl) usernameEl.textContent = user.username || '—';
   if (roleEl) {
     roleEl.textContent = user.role || 'user';
     roleEl.className = `tag ${user.role === 'admin' ? 'tag-admin' : 'tag-user'}`;
@@ -124,7 +293,7 @@ export function renderSettings() {
       : 'Belum ada catatan login sebelumnya';
   }
   setAlert('setError', '');
-  loadTenantList();
+  loadSettingsData();
 }
 
 async function submitProfile(event) {
@@ -251,7 +420,7 @@ async function confirmRestore() {
     pendingRestore = null;
     $id('restoreDialog')?.close();
     try { sessionStorage.setItem(RESTORE_FLAG, '1'); } catch { /* abaikan */ }
-    toastSuccess('Backup dipulihkan. Memuat ulang dataâ€¦');
+    toastSuccess('Backup dipulihkan. Memuat ulang data…');
     setTimeout(() => location.reload(), 700);
   } catch (err) {
     setAlert('restoreError', err?.message || 'Gagal memulihkan backup.');
@@ -266,6 +435,9 @@ export function initSettings(nextHandlers = {}) {
   $id('passwordForm')?.addEventListener('submit', submitPassword);
   $id('tenantForm')?.addEventListener('submit', submitTenantCreate);
   $id('tenantApplyBtn')?.addEventListener('click', applyTenantChoice);
+  $id('tenantAdminBody')?.addEventListener('change', onTenantAdminChange);
+  $id('tenantAdminBody')?.addEventListener('click', onTenantAdminClick);
+  $id('workspaceAccent')?.addEventListener('change', onWorkspaceAccentChange);
   $id('backupBtn')?.addEventListener('click', downloadBackup);
   $id('restoreBtn')?.addEventListener('click', () => {
     if (state.user?.role !== 'admin') return;

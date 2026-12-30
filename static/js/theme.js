@@ -1,7 +1,31 @@
 /* ===== Theme: light / dark / system ===== */
 const KEY = 'kb-theme';
+const ACCENTS = ['sogan', 'indigo', 'pekalongan', 'keraton'];
 const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 let choice = 'system';
+
+function storedAccent() {
+  try {
+    const tenant = localStorage.getItem('tenant') || 'default';
+    const v = localStorage.getItem(`kb-accent:${tenant}`);
+    return ACCENTS.includes(v) ? v : 'sogan';
+  } catch {
+    return 'sogan';
+  }
+}
+
+export function applyAccent(value, persist = true) {
+  const accent = ACCENTS.includes(String(value || '').toLowerCase()) ? String(value).toLowerCase() : 'sogan';
+  const root = document.documentElement;
+  if (accent === 'sogan') root.removeAttribute('data-accent');
+  else root.dataset.accent = accent;
+  if (persist) {
+    try {
+      const tenant = localStorage.getItem('tenant') || 'default';
+      localStorage.setItem(`kb-accent:${tenant}`, accent);
+    } catch { /* abaikan */ }
+  }
+}
 
 function stored() {
   try {
@@ -49,6 +73,7 @@ export function syncThemeControls() {
 export function initTheme() {
   choice = stored();
   applyTheme(choice, false);
+  applyAccent(storedAccent(), false);
 
   const toggle = document.getElementById('themeToggle');
   if (toggle) toggle.addEventListener('click', toggleTheme);

@@ -117,6 +117,59 @@ html[data-theme="dark"] {
   --motif-ink: #fff6e8;
 }
 
+/* ===== Preset aksen tenant ===== */
+html[data-accent="indigo"] {
+  --accent: #2c4263;
+  --accent-strong: #1f3049;
+  --accent-soft: #e4e9f1;
+  --accent-ink: #243a5a;
+  --accent-solid: #2c4263;
+  --accent-solid-hover: #243653;
+  --on-accent: #ffffff;
+}
+html[data-theme="dark"][data-accent="indigo"] {
+  --accent: #9db6d8;
+  --accent-strong: #bfd2ec;
+  --accent-soft: rgba(140, 170, 214, 0.14);
+  --accent-ink: #a9c0e0;
+  --accent-solid: #35527a;
+  --accent-solid-hover: #40628f;
+}
+html[data-accent="pekalongan"] {
+  --accent: #1f6b4a;
+  --accent-strong: #165239;
+  --accent-soft: #e2efe5;
+  --accent-ink: #1a5c40;
+  --accent-solid: #1f6b4a;
+  --accent-solid-hover: #18583c;
+  --on-accent: #ffffff;
+}
+html[data-theme="dark"][data-accent="pekalongan"] {
+  --accent: #7fd2a6;
+  --accent-strong: #a3e0bf;
+  --accent-soft: rgba(114, 212, 148, 0.13);
+  --accent-ink: #8ed9b1;
+  --accent-solid: #22764f;
+  --accent-solid-hover: #2a8a5d;
+}
+html[data-accent="keraton"] {
+  --accent: #9a6b1c;
+  --accent-strong: #7a5312;
+  --accent-soft: #f6ecd7;
+  --accent-ink: #855b15;
+  --accent-solid: #9a6b1c;
+  --accent-solid-hover: #805712;
+  --on-accent: #ffffff;
+}
+html[data-theme="dark"][data-accent="keraton"] {
+  --accent: #dcb168;
+  --accent-strong: #edd09f;
+  --accent-soft: rgba(220, 177, 104, 0.14);
+  --accent-ink: #e3bd7c;
+  --accent-solid: #9a6b1c;
+  --accent-solid-hover: #ad7a22;
+}
+
 /* ===== Reset ===== */
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }

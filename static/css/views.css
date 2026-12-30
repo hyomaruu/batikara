@@ -25,6 +25,25 @@ body.role-user #view-products .table-card table { min-width: 800px; }
 /* ---------- Settings ---------- */
 #view-settings .panel { min-height: 100%; }
 #setRole { justify-self: end; }
+.workspace-panel { grid-column: 1 / -1; }
+.workspace-badges { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.workspace-identity { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.workspace-identity strong { font-size: 17px; letter-spacing: -0.01em; }
+.workspace-identity .mono { font-size: 12px; color: var(--ink-3); }
+.quota-list { display: grid; gap: 12px; margin-top: 4px; }
+.quota-row { display: grid; gap: 6px; }
+.quota-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 650; color: var(--ink-2); }
+.quota-head span:last-child { color: var(--ink-3); font-weight: 550; font-variant-numeric: tabular-nums; }
+.quota-row .progress { height: 8px; }
+.workspace-accent { margin-top: 14px; align-items: end; }
+.workspace-accent .field-hint { margin: 0 0 9px; }
+.tenant-admin { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.tenant-admin-title { margin: 0 0 10px; font-size: 13px; font-weight: 700; }
+.tenant-admin-table { border: 1px solid var(--line); border-radius: var(--r-sm); }
+.tenant-admin-table table { min-width: 480px; }
+.tenant-admin-table td { vertical-align: middle; }
+.tenant-admin-table select { height: 32px; padding: 0 8px; font-size: 12px; border-radius: var(--r-xs); }
+.tenant-admin-table .cell-sub { display: block; margin-top: 1px; font-size: 11px; color: var(--ink-3); }
 
 /* ---------- Dialogs ---------- */
 #restockDialog, #deleteDialog, #bulkPriceDialog, #bulkCategoryDialog, #importDialog { width: min(100% - 28px, 470px); }
