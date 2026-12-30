@@ -27,16 +27,21 @@ export async function api(path, options = {}) {
   let res;
   try {
     res = await fetch(path, buildInit(readCookie('csrf_token')));
-    // Sesi lama (sebelum CSRF aktif) tidak punya cookie csrf_token: ambil
-    // token segar dari /api/csrf lalu ulangi sekali.
+    // Hanya 403 karena token CSRF basi yang diulang; quota/tenant suspended
+    // diteruskan sebagai error jelas ke UI tanpa retry atau redirect.
     if (res.status === 403 && isMutation && path !== '/api/csrf') {
-      const probe = await fetch('/api/csrf', { headers: { Accept: 'application/json' } });
-      if (probe.ok) {
-        const fresh = readCookie('csrf_token');
-        if (fresh) {
-          res = await fetch(path, buildInit(fresh));
-        } else {
-          await res.text();
+      let csrfError = false;
+      try {
+        const body = await res.clone().json();
+        csrfError = Boolean(body && !body.code && /csrf/i.test(String(body.error || '')));
+      } catch {
+        csrfError = false;
+      }
+      if (csrfError) {
+        const probe = await fetch('/api/csrf', { headers: { Accept: 'application/json' } });
+        if (probe.ok) {
+          const fresh = readCookie('csrf_token');
+          if (fresh) res = await fetch(path, buildInit(fresh));
         }
       }
     }
@@ -54,8 +59,20 @@ export async function api(path, options = {}) {
   }
 
   if (!res.ok) {
-    const err = new Error((data && data.error) || `Permintaan gagal (${res.status}).`);
+    let message = (data && data.error) || `Permintaan gagal (${res.status}).`;
+    if (data?.code === 'quota_exceeded') {
+      const limit = Number.isFinite(data.limit) ? ` (batas ${data.limit})` : '';
+      message = `${data.error || 'Kuota tercapai'}${limit}.`;
+    } else if (data?.code === 'tenant_suspended') {
+      message = data.error || 'Workspace sedang dinonaktifkan.';
+    } else if (res.status === 404 && /tenant/i.test(message)) {
+      message = 'Tenant tidak ditemukan. Periksa tenant aktif lalu coba lagi.';
+    }
+    const err = new Error(message);
     err.status = res.status;
+    err.code = data?.code || '';
+    err.resource = data?.resource || '';
+    err.limit = data?.limit;
     if (auth && res.status === 401) {
       window.dispatchEvent(new CustomEvent('kb:unauthorized'));
     }
