@@ -23,6 +23,8 @@ var (
 	ErrVersionConflict = errors.New("data sudah diubah pengguna lain")
 	// ErrIdempotencyConflict menandai idempotency key yang dipakai ulang dengan payload berbeda.
 	ErrIdempotencyConflict = errors.New("idempotency key sudah dipakai untuk permintaan berbeda")
+	// ErrQuotaExceeded menandai batas kuota paket tenant sudah tercapai.
+	ErrQuotaExceeded = errors.New("kuota tenant terlampaui")
 )
 
 // Activity adalah satu catatan audit aktivitas (persisten di SQLite).

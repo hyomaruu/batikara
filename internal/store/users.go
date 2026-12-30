@@ -79,7 +79,7 @@ func (s *Store) ChangePassword(username, oldPassword, newPassword, keepToken str
 
 // CreateUser menambahkan pengguna baru dengan password ter-hash bcrypt.
 // Peran harus sudah terdaftar di tabel roles (ErrNotFound bila tidak ada).
-func (s *Store) CreateUser(username, name, role, password string) (User, error) {
+func (s *Store) CreateUser(username, name, role, password string, maxUsers ...int) (User, error) {
 	hash, err := hashPassword(password)
 	if err != nil {
 		return User{}, err
@@ -92,6 +92,9 @@ func (s *Store) CreateUser(username, name, role, password string) (User, error) 
 		Hash:     hash,
 	}
 	err = s.withTx(func(tx *sql.Tx) error {
+		if err := checkQuota(tx, "users", quotaLimit(maxUsers)); err != nil {
+			return err
+		}
 		if _, err := getUser(tx, username); err == nil {
 			return ErrDuplicate
 		} else if !errors.Is(err, ErrNotFound) {

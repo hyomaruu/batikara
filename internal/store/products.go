@@ -178,10 +178,13 @@ func (s *Store) Movements(limit int) ([]Movement, error) {
 	return queryMovements(s.db, limit, true)
 }
 
-func (s *Store) CreateProduct(in ProductInput, actor string) (Product, error) {
+func (s *Store) CreateProduct(in ProductInput, actor string, maxProducts ...int) (Product, error) {
 	in = in.normalized()
 	var out Product
 	err := s.withTx(func(tx *sql.Tx) error {
+		if err := checkQuota(tx, "products", quotaLimit(maxProducts)); err != nil {
+			return err
+		}
 		refs, err := queryProductRefs(tx)
 		if err != nil {
 			return err

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,7 +25,8 @@ func ValidTenantSlug(slug string) bool {
 //	<root>/            -> tenant "default" (data.db lama, kompatibel)
 //	<root>/tenants/<slug>/ -> tenant lain (masing-masing data.db + seed data.json)
 type TenantRegistry struct {
-	root string
+	root     string
+	platform *sql.DB
 
 	mu     sync.RWMutex
 	stores map[string]*Store
@@ -38,6 +40,24 @@ func NewTenantRegistry(root string) (*TenantRegistry, error) {
 		return nil, err
 	}
 	r.stores["default"] = def
+	cleanup := func() {
+		for _, st := range r.stores {
+			_ = st.Close()
+		}
+		if r.platform != nil {
+			_ = r.platform.Close()
+		}
+	}
+	pdb, err := openPlatformDB(root)
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
+	r.platform = pdb
+	if err := r.insertTenantMetaIfMissing("default", "Default", PlanEnterprise, TenantActive); err != nil {
+		cleanup()
+		return nil, err
+	}
 	// Buka tenant yang sudah ada di folder tenants/.
 	entries, _ := os.ReadDir(filepath.Join(root, "tenants"))
 	for _, e := range entries {
@@ -50,9 +70,14 @@ func NewTenantRegistry(root string) (*TenantRegistry, error) {
 		}
 		st, err := New(filepath.Join(root, "tenants", slug, "data.json"))
 		if err != nil {
+			cleanup()
 			return nil, fmt.Errorf("tenant %s: %w", slug, err)
 		}
 		r.stores[slug] = st
+		if err := r.insertTenantMetaIfMissing(slug, slug, PlanFree, TenantActive); err != nil {
+			cleanup()
+			return nil, err
+		}
 	}
 	return r, nil
 }
@@ -137,16 +162,26 @@ func (r *TenantRegistry) CreateTenant(slug, adminUsername, adminName, adminPassw
 		return nil, err
 	}
 	r.stores[slug] = st
+	if err := r.insertTenantMetaIfMissing(slug, adminName, PlanFree, TenantActive); err != nil {
+		delete(r.stores, slug)
+		_ = st.Close()
+		return nil, err
+	}
 	return st, nil
 }
 
-// Close menutup seluruh store tenant.
+// Close menutup seluruh store tenant dan platform.db.
 func (r *TenantRegistry) Close() error {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	var first error
 	for _, st := range r.stores {
 		if err := st.Close(); err != nil && first == nil {
+			first = err
+		}
+	}
+	if r.platform != nil {
+		if err := r.platform.Close(); err != nil && first == nil {
 			first = err
 		}
 	}

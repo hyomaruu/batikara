@@ -124,7 +124,7 @@ func (s *Store) ProductLocations(productID int) ([]ProductStock, error) {
 }
 
 // CreateLocation membuat lokasi baru (gudang/toko).
-func (s *Store) CreateLocation(in Location, actor string) (Location, error) {
+func (s *Store) CreateLocation(in Location, actor string, maxLocations ...int) (Location, error) {
 	in.Code = strings.ToUpper(strings.TrimSpace(in.Code))
 	in.Name = strings.TrimSpace(in.Name)
 	in.Kind = strings.TrimSpace(in.Kind)
@@ -139,6 +139,9 @@ func (s *Store) CreateLocation(in Location, actor string) (Location, error) {
 	}
 	var out Location
 	err := s.withTx(func(tx *sql.Tx) error {
+		if err := checkQuota(tx, "locations", quotaLimit(maxLocations)); err != nil {
+			return err
+		}
 		id, err := nextID(tx, "locations")
 		if err != nil {
 			return err
