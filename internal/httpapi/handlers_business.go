@@ -43,7 +43,16 @@ func (srv *Server) handleLocationsDispatch(w http.ResponseWriter, r *http.Reques
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body JSON tidak valid"})
 			return
 		}
-		loc, err := st.CreateLocation(in, actor.Username)
+		limit, lerr := srv.quotaLimit(r, "locations")
+		if lerr != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca kuota tenant"})
+			return
+		}
+		loc, err := st.CreateLocation(in, actor.Username, limit)
+		if errors.Is(err, store.ErrQuotaExceeded) {
+			writeQuotaExceeded(w, "locations", limit)
+			return
+		}
 		if errors.Is(err, store.ErrDuplicate) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "kode lokasi sudah dipakai"})
 			return

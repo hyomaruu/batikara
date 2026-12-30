@@ -59,7 +59,16 @@ func (srv *Server) handleCreateProduct(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg})
 		return
 	}
-	prod, err := srv.storeFor(r).CreateProduct(in, actor.Username)
+	limit, lerr := srv.quotaLimit(r, "products")
+	if lerr != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca kuota tenant"})
+		return
+	}
+	prod, err := srv.storeFor(r).CreateProduct(in, actor.Username, limit)
+	if errors.Is(err, store.ErrQuotaExceeded) {
+		writeQuotaExceeded(w, "products", limit)
+		return
+	}
 	if errors.Is(err, store.ErrDuplicate) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "nama produk sudah ada"})
 		return
@@ -175,7 +184,7 @@ func (srv *Server) handleAdjustStock(w http.ResponseWriter, r *http.Request, id 
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal menyimpan data"})
 		return
 	}
-	srv.storeFor(r).RecordActivity(actor.Username, "stock.adjust", fmt.Sprintf("%s: %+d â†’ %d", prod.Name, in.Delta, prod.Stock))
+	srv.storeFor(r).RecordActivity(actor.Username, "stock.adjust", fmt.Sprintf("%s: %+d → %d", prod.Name, in.Delta, prod.Stock))
 	writeJSON(w, http.StatusOK, prod)
 }
 
@@ -255,7 +264,16 @@ func (srv *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "password minimal 6 karakter"})
 		return
 	}
-	created, err := srv.storeFor(r).CreateUser(username, name, strings.TrimSpace(in.Role), in.Password)
+	limit, lerr := srv.quotaLimit(r, "users")
+	if lerr != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca kuota tenant"})
+		return
+	}
+	created, err := srv.storeFor(r).CreateUser(username, name, strings.TrimSpace(in.Role), in.Password, limit)
+	if errors.Is(err, store.ErrQuotaExceeded) {
+		writeQuotaExceeded(w, "users", limit)
+		return
+	}
 	if errors.Is(err, store.ErrDuplicate) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "username sudah dipakai"})
 		return

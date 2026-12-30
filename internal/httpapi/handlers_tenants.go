@@ -16,12 +16,21 @@ func (srv *Server) handleTenantsDispatch(w http.ResponseWriter, r *http.Request)
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "multi-tenant tidak aktif"})
 		return
 	}
+	if srv.tenantSlug(r) != "default" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "hanya dapat diakses dari tenant default"})
+		return
+	}
 	switch r.Method {
 	case http.MethodGet:
 		if _, ok := srv.requirePermission(w, r, store.PermTenantManage); !ok {
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"tenants": srv.registry.Slugs()})
+		metas, err := srv.registry.ListMeta()
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca metadata tenant"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"tenants": srv.registry.Slugs(), "metadata": metas})
 	case http.MethodPost:
 		actor, ok := srv.requirePermission(w, r, store.PermTenantManage)
 		if !ok {
@@ -56,19 +65,120 @@ func (srv *Server) handleTenantsDispatch(w http.ResponseWriter, r *http.Request)
 		if name == "" {
 			name = strings.TrimSpace(in.AdminUsername)
 		}
-		st, err := srv.registry.CreateTenant(slug, strings.TrimSpace(in.AdminUsername), name, in.AdminPassword)
+		adminUsername := strings.TrimSpace(in.AdminUsername)
+		st, err := srv.registry.CreateTenant(slug, adminUsername, name, in.AdminPassword)
 		if errors.Is(err, store.ErrDuplicate) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "tenant sudah ada"})
 			return
-		}
-		if err != nil {
+		} else if err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return
 		}
+		srv.tenantStarted(slug, st)
 		actorStore := srv.storeFor(r)
 		actorStore.RecordActivity(actor.Username, "tenant.create", slug)
-		writeJSON(w, http.StatusCreated, map[string]any{"tenant": slug, "username": st != nil})
+		writeJSON(w, http.StatusCreated, map[string]any{"tenant": slug, "username": adminUsername})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method tidak diizinkan"})
 	}
+}
+
+// handleTenantItem: PATCH /api/tenants/{slug} (control-plane default + tenant.manage).
+func (srv *Server) handleTenantItem(w http.ResponseWriter, r *http.Request) {
+	if srv.registry == nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "multi-tenant tidak aktif"})
+		return
+	}
+	if srv.tenantSlug(r) != "default" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "hanya dapat diakses dari tenant default"})
+		return
+	}
+	if r.Method != http.MethodPatch {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method tidak diizinkan"})
+		return
+	}
+	raw := strings.Trim(strings.TrimPrefix(stripAPIPrefix(r.URL.Path), "/api/tenants/"), "/")
+	slug := strings.TrimSpace(strings.ToLower(raw))
+	if slug == "" || strings.Contains(slug, "/") {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "tenant tidak ditemukan"})
+		return
+	}
+	actor, ok := srv.requirePermission(w, r, store.PermTenantManage)
+	if !ok {
+		return
+	}
+	var in struct {
+		Plan         *string `json:"plan"`
+		Status       *string `json:"status"`
+		Accent       *string `json:"accent"`
+		MaxProducts  *int    `json:"max_products"`
+		MaxUsers     *int    `json:"max_users"`
+		MaxLocations *int    `json:"max_locations"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body JSON tidak valid"})
+		return
+	}
+	cur, err := srv.registry.Meta(slug)
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "tenant tidak ditemukan"})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca metadata tenant"})
+		return
+	}
+	plan := cur.Plan
+	if in.Plan != nil {
+		plan = strings.TrimSpace(*in.Plan)
+	}
+	status := cur.Status
+	if in.Status != nil {
+		status = strings.TrimSpace(*in.Status)
+	}
+	accent := cur.Accent
+	if in.Accent != nil {
+		accent = strings.TrimSpace(*in.Accent)
+	}
+	var limits *store.PlanLimits
+	if in.MaxProducts != nil || in.MaxUsers != nil || in.MaxLocations != nil {
+		base := store.PlanLimits{
+			MaxProducts:  cur.MaxProducts,
+			MaxUsers:     cur.MaxUsers,
+			MaxLocations: cur.MaxLocations,
+		}
+		if strings.ToLower(plan) != cur.Plan {
+			base = store.LimitsForPlan(plan)
+		}
+		if in.MaxProducts != nil {
+			base.MaxProducts = *in.MaxProducts
+		}
+		if in.MaxUsers != nil {
+			base.MaxUsers = *in.MaxUsers
+		}
+		if in.MaxLocations != nil {
+			base.MaxLocations = *in.MaxLocations
+		}
+		limits = &base
+	}
+	updated, err := srv.registry.UpdateTenantMeta(slug, plan, status, accent, limits)
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "tenant tidak ditemukan"})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if cur.Status != updated.Status {
+		switch updated.Status {
+		case store.TenantSuspended:
+			srv.tenantStopped(slug)
+		case store.TenantActive:
+			st, _ := srv.registry.StoreFor(slug)
+			srv.tenantStarted(slug, st)
+		}
+	}
+	srv.storeFor(r).RecordActivity(actor.Username, "tenant.update", slug)
+	writeJSON(w, http.StatusOK, updated)
 }
