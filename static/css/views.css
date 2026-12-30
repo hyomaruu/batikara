@@ -87,9 +87,9 @@ body.role-user #view-products .table-card table { min-width: 800px; }
   .theme-options { grid-template-columns: 1fr; }
   .theme-option { display: grid; grid-template-columns: 64px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; }
   .theme-preview { grid-row: 1 / 3; height: 42px; margin: 0; }
-  .accent-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .theme-option strong { margin-top: 0; align-self: end; }
   .theme-option small { align-self: start; }
+  .accent-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 620px) {

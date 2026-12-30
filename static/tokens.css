@@ -39,6 +39,10 @@
   --danger-hover: #97180f;
   --focus: #1d4ed8;
   --focus-soft: rgba(29, 78, 216, 0.14);
+  --placeholder: #746d61;
+  --input-border: #b8af9e;
+  --input-border-hover: #746d61;
+  --input-border-focus: #1d4ed8;
 
   --shadow-xs: 0 1px 2px rgba(28, 26, 22, 0.06);
   --shadow-sm: 0 2px 6px rgba(28, 26, 22, 0.07);
@@ -84,9 +88,11 @@ html[data-theme="dark"] {
   --ink-3: #aaa294;
   --line: #353029;
   --line-strong: #5c5344;
-
   --placeholder: #a69e90;
   --line-hover: #7a7060;
+  --input-border: #5c5344;
+  --input-border-hover: #7a7060;
+  --input-border-focus: #9db6d8;
 
   --accent: #f08a96;
   --accent-strong: #f7adb6;
@@ -124,6 +130,23 @@ html[data-theme="dark"] {
 }
 
 /* ===== Preset aksen tenant ===== */
+html[data-accent="sogan"] {
+  --accent: #a6192e;
+  --accent-strong: #841222;
+  --accent-soft: #f4e0df;
+  --accent-ink: #8c1527;
+  --accent-solid: #a6192e;
+  --accent-solid-hover: #8a1324;
+  --on-accent: #ffffff;
+}
+html[data-theme="dark"][data-accent="sogan"] {
+  --accent: #f08a96;
+  --accent-strong: #f7adb6;
+  --accent-soft: rgba(240, 138, 150, 0.13);
+  --accent-ink: #f4a3ad;
+  --accent-solid: #ad1c31;
+  --accent-solid-hover: #c0233a;
+}
 html[data-accent="indigo"] {
   --accent: #2c4263;
   --accent-strong: #1f3049;

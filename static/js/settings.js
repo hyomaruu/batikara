@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { state, resetPrefs } from './state.js';
 import { $, escapeHTML, formatDateTime } from './util.js';
 import { applyRole } from './shell.js';
-import { applyAccent, accentLabel } from './theme.js';
+import { applyAccent, accentLabel, syncAccentControls } from './theme.js';
 import { toastSuccess, toastError, toastInfo } from './toast.js';
 import { setAlert, setBusy } from './product-helpers.js';
 
@@ -88,7 +88,7 @@ function renderWorkspace() {
     accentEl.value = accent;
     accentEl.disabled = !canManage;
   }
-  syncAccentLabel();
+  syncAccentControls();
   if (accentHint) {
     accentHint.textContent = canManage
       ? 'Preset diterapkan ke seluruh tombol, tab aktif, dan indikator.'
@@ -171,27 +171,20 @@ function onTenantAdminChange(event) {
   updateTenant(slug, { plan }, `Paket tenant "${slug}" diubah ke ${plan}.`);
 }
 
-function syncAccentLabel() {
-  const sel = $id('workspaceAccent');
-  const el = $id('accentCurrent');
-  if (el) el.textContent = accentLabel(sel?.value);
-  const readout = $id('accentReadout');
-  if (readout) readout.classList.toggle('hidden', canManageTenants());
-}
-
 function onWorkspaceAccentChange(event) {
-  if (event.type === 'accentchange') {
+  if (event.type === 'kb:accentchange') {
+    const accent = event.detail?.accent;
     const sel = $id('workspaceAccent');
-    if (!sel || sel.disabled) return;
-    const accent = sel.value;
+    if (!sel || sel.disabled || !accent) return;
+    sel.value = accent;
     sel.disabled = true;
+    syncAccentControls();
     updateTenant(currentTenant(), { accent }, `Warna aksen diubah ke ${accentLabel(accent)}.`);
     return;
   }
   const sel = event.target;
   if (!sel || sel.id !== 'workspaceAccent' || sel.disabled) return;
   const accent = applyAccent(sel.value);
-  syncAccentLabel();
   sel.disabled = true;
   updateTenant(currentTenant(), { accent }, `Warna aksen diubah ke ${accentLabel(accent)}.`);
 }
@@ -220,10 +213,8 @@ async function loadSettingsData() {
     workspaceCache = null;
     renderWorkspaceError(err?.message || 'Gagal memuat data workspace.');
   }
-  if (workspaceCache) {
-    applyAccent(workspaceCache.tenant?.accent || workspaceCache.accent || 'sogan', false);
-    syncAccentLabel();
-  }
+  if (workspaceCache) applyAccent(workspaceCache.tenant?.accent || workspaceCache.accent || 'sogan', false);
+  syncAccentControls();
   await loadTenantList();
 }
 
@@ -463,7 +454,7 @@ export function initSettings(nextHandlers = {}) {
   $id('tenantAdminBody')?.addEventListener('change', onTenantAdminChange);
   $id('tenantAdminBody')?.addEventListener('click', onTenantAdminClick);
   $id('workspaceAccent')?.addEventListener('change', onWorkspaceAccentChange);
-  $id('workspaceAccent')?.addEventListener('accentchange', onWorkspaceAccentChange);
+  window.addEventListener('kb:accentchange', onWorkspaceAccentChange);
   $id('backupBtn')?.addEventListener('click', downloadBackup);
   $id('restoreBtn')?.addEventListener('click', () => {
     if (state.user?.role !== 'admin') return;
@@ -489,7 +480,7 @@ export function initSettings(nextHandlers = {}) {
   $id('resetPrefsBtn')?.addEventListener('click', () => {
     resetPrefs();
     applyAccent('sogan');
-    syncAccentLabel();
+    syncAccentControls();
     handlers.onResetPrefs?.();
     toastSuccess('Preferensi lokal direset ke bawaan.');
   });

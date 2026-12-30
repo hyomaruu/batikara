@@ -1,31 +1,43 @@
-/* ===== Theme: light / dark / system ===== */
+/* ===== Theme: light / dark / system + preset aksen per-tenant ===== */
 const KEY = 'kb-theme';
 export const ACCENTS = ['sogan', 'indigo', 'pekalongan', 'keraton'];
-const ACCENT_LABELS = { sogan: 'Merah Sogan', indigo: 'Biru Indigo', pekalongan: 'Hijau Pekalongan', keraton: 'Emas Keraton' };
+const ACCENT_LABELS = {
+  sogan: 'Merah Sogan',
+  indigo: 'Biru Indigo',
+  pekalongan: 'Hijau Pekalongan',
+  keraton: 'Emas Keraton'
+};
 const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 let choice = 'system';
 let currentAccent = 'sogan';
 
+function tenantKey() {
+  try { return localStorage.getItem('tenant') || 'default'; } catch { return 'default'; }
+}
+
+function normalizeAccent(value) {
+  const v = String(value || '').toLowerCase();
+  return ACCENTS.includes(v) ? v : 'sogan';
+}
+
 function storedAccent() {
   try {
     const tenant = localStorage.getItem('tenant') || 'default';
-    const v = localStorage.getItem(`kb-accent:${tenant}`);
-    return ACCENTS.includes(v) ? v : 'sogan';
+    return normalizeAccent(localStorage.getItem(`kb-accent:${tenant}`));
   } catch {
     return 'sogan';
   }
 }
 
 export function applyAccent(value, persist = true) {
-  const accent = ACCENTS.includes(String(value || '').toLowerCase()) ? String(value).toLowerCase() : 'sogan';
+  const accent = normalizeAccent(value);
   const root = document.documentElement;
   currentAccent = accent;
   if (accent === 'sogan') root.removeAttribute('data-accent');
   else root.dataset.accent = accent;
   if (persist) {
     try {
-      const tenant = localStorage.getItem('tenant') || 'default';
-      localStorage.setItem(`kb-accent:${tenant}`, accent);
+      localStorage.setItem(`kb-accent:${tenantKey()}`, accent);
     } catch { /* abaikan */ }
   }
   syncAccentControls();
@@ -36,20 +48,19 @@ export function accentLabel(value = currentAccent) {
   return ACCENT_LABELS[value] || ACCENT_LABELS.sogan;
 }
 
-function onAccentClick(event) {
-  const btn = event.target.closest?.('[data-accent-choice]');
-  if (!btn) return;
-  applyAccent(btn.dataset.accentChoice);
-  document.getElementById('workspaceAccent')?.dispatchEvent(new Event('accentchange', { bubbles: true }));
-}
-
 export function syncAccentControls() {
+  const current = normalizeAccent(document.documentElement.dataset.accent || 'sogan');
   document.querySelectorAll('[data-accent-choice]').forEach((btn) => {
-    const active = btn.dataset.accentChoice === currentAccent;
+    const active = btn.dataset.accentChoice === current;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', String(active));
+    btn.setAttribute('aria-checked', String(active));
   });
+  const select = document.getElementById('workspaceAccent');
+  if (select && !select.disabled) select.value = current;
 }
+
+export { ACCENT_LABELS };
 
 function stored() {
   try {
@@ -107,7 +118,16 @@ export function initTheme() {
   });
 
   const accentWrap = document.getElementById('accentOptions');
-  if (accentWrap) accentWrap.addEventListener('click', onAccentClick);
+  if (accentWrap) {
+    accentWrap.addEventListener('click', (event) => {
+      const btn = event.target.closest?.('[data-accent-choice]');
+      if (!btn) return;
+      applyAccent(btn.dataset.accentChoice);
+      window.dispatchEvent(new CustomEvent('kb:accentchange', {
+        detail: { accent: normalizeAccent(btn.dataset.accentChoice) }
+      }));
+    });
+  }
   syncAccentControls();
 
   const onChange = () => {

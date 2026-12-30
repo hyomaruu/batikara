@@ -63,3 +63,33 @@ export function stopStockEvents() {
   if (source) { source.close(); source = null; }
   if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
 }
+
+/* ===== Realtime stock highlight =====
+   Mencari baris/kartu produk yang baru dirender (data-row-id / data-card-id)
+   lalu memutar kilat hijau (naik) atau kuning/merah (turun). */
+const HIGHLIGHT_CLASSES = ['stock-rise', 'stock-drop'];
+const timers = new Map();
+
+function highlightEl(el, delta) {
+  if (!el || delta === 0) return;
+  el.classList.remove(...HIGHLIGHT_CLASSES);
+  void el.offsetWidth;
+  const cls = delta > 0 ? 'stock-rise' : 'stock-drop';
+  el.classList.add(cls);
+  const prev = timers.get(el);
+  if (prev) clearTimeout(prev);
+  timers.set(el, setTimeout(() => {
+    el.classList.remove(...HIGHLIGHT_CLASSES);
+    timers.delete(el);
+  }, 1250));
+}
+
+export function highlightStockChange(ev) {
+  const pid = Number(ev?.product_id);
+  const delta = Number(ev?.delta) || 0;
+  if (!Number.isInteger(pid) || delta === 0) return;
+  const targets = document.querySelectorAll(
+    `[data-row-id="${pid}"], [data-card-id="${pid}"]`
+  );
+  targets.forEach((el) => highlightEl(el, delta));
+}

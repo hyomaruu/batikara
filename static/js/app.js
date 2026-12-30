@@ -20,8 +20,8 @@ import {
   initSettings, renderSettings, readLastLogin, rememberLastLogin
 } from './settings.js';
 import { initPalette, openPalette } from './palette.js';
-import { initRouter, parseHash, setRouteHash, pushRouteHash } from './router.js';
-import { initStockEvents } from './stock-events.js';
+import { initRouter, parseHash, setRouteHash, pushRouteHash, runTransition } from './router.js';
+import { initStockEvents, highlightStockChange } from './stock-events.js';
 import { initBusiness, loadBusinessData, renderProfitLoss } from './business.js';
 import { initReorder, openReorderDialog, refreshReorderReport, getReorderReport } from './reorder.js';
 import { initDeleteDialog, openDeleteDialog } from './delete-dialog.js';
@@ -80,10 +80,14 @@ function applyStockEvent(ev) {
     refreshData();
     return;
   }
+  const prev = Number(state.products[idx].stock) || 0;
   state.products[idx] = { ...state.products[idx], stock };
   updateSidebarStats(state.products);
   if (state.view === 'products') renderProducts();
   else if (state.view === 'overview') renderOverview();
+  if (stock !== prev) window.dispatchEvent(new CustomEvent('kb:stocksignal', {
+    detail: { product_id: pid, delta: stock - prev, stock }
+  }));
 }
 
 function applyHashRoute(route) {
@@ -140,25 +144,27 @@ function navigate(view, { push = true } = {}) {
     next = 'overview';
   }
   state.view = next;
-  showView(next);
+  runTransition(() => {
+    showView(next);
+    if (next === 'overview') renderOverview();
+    else if (next === 'products') renderProducts();
+    else if (next === 'orders') {
+      renderOrders();
+      loadOrders();
+    }
+    else if (next === 'users') renderUsers();
+    else if (next === 'activity') {
+      renderActivity();
+      loadActivity();
+    }
+    else if (next === 'locations' || next === 'purchases' || next === 'customers') loadBusinessData();
+    else if (next === 'reports') renderProfitLoss();
+    else if (next === 'settings') renderSettings();
+  });
   if (push) {
     if (next === 'products') setRouteHash(next, routeParamsFor(next));
     else pushRouteHash(next);
   }
-  if (next === 'overview') renderOverview();
-  else if (next === 'products') renderProducts();
-  else if (next === 'orders') {
-    renderOrders();
-    loadOrders();
-  }
-  else if (next === 'users') renderUsers();
-  else if (next === 'activity') {
-    renderActivity();
-    loadActivity();
-  }
-  else if (next === 'locations' || next === 'purchases' || next === 'customers') loadBusinessData();
-  else if (next === 'reports') renderProfitLoss();
-  else if (next === 'settings') renderSettings();
 }
 
 /* ---------- Login / session lifecycle ---------- */
@@ -462,6 +468,7 @@ export async function initApp() {
     onStock: (ev) => applyStockEvent(ev),
     refresh: refreshData,
   });
+  window.addEventListener('kb:stocksignal', (event) => highlightStockChange(event.detail));
 
   try {
     const me = await api('/api/me', { auth: false });

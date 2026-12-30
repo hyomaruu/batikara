@@ -43,7 +43,26 @@ export function initRouter(handler) {
   if (started) return;
   started = true;
   onRoute = handler || onRoute;
-  window.addEventListener('hashchange', () => onRoute(parseHash()));
+  window.addEventListener('hashchange', () => runTransition(() => onRoute(parseHash())));
+}
+
+function prefersReducedMotion() {
+  return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+let transitionSeq = 0;
+export function runTransition(update) {
+  if (typeof update !== 'function') return;
+  const seq = ++transitionSeq;
+  if (typeof document.startViewTransition === 'function' && !prefersReducedMotion()) {
+    try {
+      const transition = document.startViewTransition(() => { if (seq === transitionSeq) update(); });
+      transition.finished?.catch?.(() => {});
+      transition.ready?.catch?.(() => {});
+      return;
+    } catch { /* turun ke fallback */ }
+  }
+  update();
 }
 
 export function currentRoute() {

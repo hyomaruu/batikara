@@ -21,3 +21,4 @@ Thumbs.db
 # Folder lokal non-proyek (tidak terkait aplikasi)
 skills/
 .opencode/
+.worktrees/
