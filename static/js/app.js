@@ -181,7 +181,7 @@ function exitToLogin() {
   $('#loginView')?.classList.remove('hidden');
   document.body.classList.remove('role-user');
   delete document.body.dataset.role;
-  document.title = 'Katalog Batik â€” Ruang Kerja Inventaris';
+  document.title = 'Katalog Batik — Ruang Kerja Inventaris';
 }
 
 function handleUnauthorized() {

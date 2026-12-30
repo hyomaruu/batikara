@@ -88,7 +88,7 @@ export function updateSidebarStats(products) {
   const pctEl = $('#sideStockPct');
   const fill = $('#sideStockFill');
   const label = $('#sideStockLabel');
-  if (pctEl) pctEl.textContent = total ? `${pct}%` : 'â€”';
+  if (pctEl) pctEl.textContent = total ? `${pct}%` : '—';
   if (fill) {
     fill.style.width = total ? `${pct}%` : '0%';
     fill.classList.toggle('is-low', total > 0 && pct < 50 && pct > 0);
@@ -96,7 +96,7 @@ export function updateSidebarStats(products) {
   }
   if (label) {
     label.textContent = total
-      ? (need === 0 ? `${ok} dari ${total} produk aman stok.` : `${ok} dari ${total} produk aman stok Â· ${need} perlu restok.`)
+      ? (need === 0 ? `${ok} dari ${total} produk aman stok.` : `${ok} dari ${total} produk aman stok · ${need} perlu restok.`)
       : 'Belum ada produk di katalog.';
   }
 
@@ -135,7 +135,7 @@ export function showView(view) {
   const title = $('#pageTitle');
   if (eyebrow) eyebrow.textContent = meta.eyebrow;
   if (title) title.textContent = meta.title;
-  document.title = `${meta.title} Â· Katalog Batik`;
+  document.title = `${meta.title} · Katalog Batik`;
   closeSidebar();
 }
 

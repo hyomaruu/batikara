@@ -62,6 +62,6 @@ func (srv *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	srv.storeFor(r).RecordActivity(actor.Username, "backup.restore",
-		fmt.Sprintf("%d pengguna Â· %d produk Â· %d pesanan Â· %d mutasi", res.Users, res.Products, res.Orders, res.Movements))
+		fmt.Sprintf("%d pengguna · %d produk · %d pesanan · %d mutasi", res.Users, res.Products, res.Orders, res.Movements))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "summary": res})
 }

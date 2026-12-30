@@ -34,7 +34,7 @@ export function loadPrefs() {
     if (prefs && PAGE_SIZES.includes(Number(prefs.pageSize))) state.pageSize = Number(prefs.pageSize);
     if (prefs && (prefs.display === 'table' || prefs.display === 'grid')) state.display = prefs.display;
   } catch {
-    /* localStorage tidak tersedia â€” pakai bawaan */
+    /* localStorage tidak tersedia — pakai bawaan */
   }
 }
 

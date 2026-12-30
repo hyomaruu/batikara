@@ -145,7 +145,7 @@ export async function loadProductPage() {
       return;
     }
     // Terapkan filter harga lokal (server tidak mengenalnya) sebagai penyaring tambahan
-    // hanya atas halaman ini â€” bila aktif, total server tidak akurat sehingga kembali ke lokal.
+    // hanya atas halaman ini — bila aktif, total server tidak akurat sehingga kembali ke lokal.
     if (f.priceMin || f.priceMax) {
       state.serverPage = null;
       renderProducts();
@@ -336,8 +336,8 @@ export function renderProducts() {
     if (!totalItems) rowCount.textContent = 'Tidak ada produk yang ditampilkan';
     else {
       const end = start + pageItems.length;
-      const extra = totalItems !== state.products.length ? ` Â· dari ${state.products.length} total produk` : '';
-      rowCount.textContent = `Menampilkan ${start + 1}â€“${end} dari ${totalItems} produk${extra}`;
+      const extra = totalItems !== state.products.length ? ` · dari ${state.products.length} total produk` : '';
+      rowCount.textContent = `Menampilkan ${start + 1}–${end} dari ${totalItems} produk${extra}`;
     }
   }
   const pageInfo = $('#pageInfo');
