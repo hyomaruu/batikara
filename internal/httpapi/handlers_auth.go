@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 func clientIP(r *http.Request) string {

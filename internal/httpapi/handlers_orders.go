@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 // handleOrdersDispatch mengarahkan /api/orders: GET daftar, POST buat baru.

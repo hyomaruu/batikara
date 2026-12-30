@@ -12,11 +12,11 @@ import (
 	"syscall"
 	"time"
 
-	"web-json-login/internal/config"
-	"web-json-login/internal/httpapi"
-	"web-json-login/internal/logging"
-	"web-json-login/internal/store"
-	"web-json-login/internal/worker"
+	"batikara/internal/config"
+	"batikara/internal/httpapi"
+	"batikara/internal/logging"
+	"batikara/internal/store"
+	"batikara/internal/worker"
 )
 
 // rootDir menemukan direktori root modul (tempat index.html/static berada)

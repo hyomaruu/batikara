@@ -1,4 +1,4 @@
-﻿# web-json-login
+# batikara
 
 Aplikasi web katalog/inventaris batik berbasis Go (hanya stdlib + SQLite) dengan frontend vanilla JS (ES modules, tanpa framework/build step). Data tersimpan di SQLite (`data.db`); file `data.json` lama hanya dipakai sebagai seed impor pertama kali database dibuat.
 
@@ -37,7 +37,7 @@ Aplikasi web katalog/inventaris batik berbasis Go (hanya stdlib + SQLite) dengan
 Persyaratan: Go â‰¥ 1.27 (lihat `go.mod`). Tidak butuh `gcc`/`CGO` â€” driver SQLite `modernc.org/sqlite` murni Go.
 
 ```powershell
-cd web-json-login
+cd batikara
 go run ./cmd/server
 # atau build binary:
 go build -o server.exe ./cmd/server
@@ -123,8 +123,8 @@ Semua endpoint mutasi (POST/PUT/PATCH/DELETE) selain `/api/login` wajib header `
 ## Docker
 
 ```powershell
-docker build -t web-json-login .
-docker run -p 8080:8080 -v web-json-login-data:/app web-json-login
+docker build -t batikara .
+docker run -p 8080:8080 -v batikara-data:/app batikara
 # atau:
 docker compose up --build
 ```

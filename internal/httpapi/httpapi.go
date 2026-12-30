@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 // Server adalah handler HTTP aplikasi dengan dependensi ke store.

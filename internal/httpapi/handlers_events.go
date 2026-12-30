@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 // handleStockEvents adalah stream SSE perubahan stok (butuh login).

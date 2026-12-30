@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 func TestWorkerProcessesQueueAndStopsOnCancel(t *testing.T) {

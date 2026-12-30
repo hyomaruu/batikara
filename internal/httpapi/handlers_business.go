@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 // handleLocationsDispatch: GET daftar lokasi (+stok produk bila ?product_id=), POST buat lokasi.

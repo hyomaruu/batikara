@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 // parseProductPath memecah /api/products/{id} dan /api/products/{id}/stock.

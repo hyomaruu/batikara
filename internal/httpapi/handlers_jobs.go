@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 // handleJobsDispatch: GET daftar job, POST enqueue job baru (report.read untuk baca,

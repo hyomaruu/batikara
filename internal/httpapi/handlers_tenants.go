@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 // handleTenantsDispatch: kelola tenant (izin tenant.manage pada tenant default).

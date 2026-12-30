@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 var roleNameRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,29}$`)

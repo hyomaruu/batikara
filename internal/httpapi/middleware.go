@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"web-json-login/internal/logging"
+	"batikara/internal/logging"
 )
 
 // HeaderCorrelationID adalah header correlation ID yang dipakai/dikembalikan server.

@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 // Worker memproses job async dari tabel jobs (DB queue).

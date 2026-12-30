@@ -1,4 +1,4 @@
-module web-json-login
+module batikara
 
 go 1.27.5
 

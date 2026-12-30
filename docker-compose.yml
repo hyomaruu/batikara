@@ -1,8 +1,8 @@
-﻿services:
+services:
   app:
     build: .
-    image: web-json-login:latest
-    container_name: web-json-login
+    image: batikara:latest
+    container_name: batikara
     ports:
       - "8080:8080"
     environment:

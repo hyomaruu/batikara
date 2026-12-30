@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 const maxRestoreBody = 5 << 20

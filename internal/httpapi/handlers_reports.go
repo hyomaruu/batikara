@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"web-json-login/internal/store"
+	"batikara/internal/store"
 )
 
 // handleReorder mengembalikan saran pembelian ulang (butuh login).
