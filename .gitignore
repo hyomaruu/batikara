@@ -18,3 +18,8 @@ Thumbs.db
 # Folder lokal non-proyek (tidak terkait aplikasi)
 skills/
 .opencode/
+
+# Konfigurasi lokal opencode (jangan commit)
+AGENTS.md
+opencode.json
+.caveman.json
