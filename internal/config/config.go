@@ -14,6 +14,7 @@ import (
 type Config struct {
 	Port         int           `mapstructure:"port" json:"port"`
 	Host         string        `mapstructure:"host" json:"host"`
+	BaseDomain   string        `mapstructure:"base_domain" json:"base_domain"`
 	DataDir      string        `mapstructure:"data_dir" json:"data_dir"`
 	RootDir      string        `mapstructure:"root_dir" json:"-"` // lokasi index.html/static; kosong = deteksi cwd
 	LogLevel     string        `mapstructure:"log_level" json:"log_level"`
@@ -34,6 +35,7 @@ func Load() (Config, error) {
 
 	v.SetDefault("port", 8080)
 	v.SetDefault("host", "")
+	v.SetDefault("base_domain", "")
 	v.SetDefault("data_dir", ".")
 	v.SetDefault("root_dir", "")
 	v.SetDefault("log_level", "info")

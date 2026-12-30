@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"sync"
 	"syscall"
 	"time"
 
@@ -88,9 +87,15 @@ func run() error {
 		return err
 	}
 	defer func() { _ = reg.Close() }()
-	st, _ := reg.StoreFor("default")
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
 
-	srv := httpapi.NewWithRegistry(reg, root, httpapi.WithLogger(logger))
+	mgr := worker.NewManager(ctx, logger, cfg.WorkerPoll, cfg.WorkerCount)
+	srv := httpapi.NewWithRegistry(reg, root,
+		httpapi.WithLogger(logger),
+		httpapi.WithBaseDomain(cfg.BaseDomain),
+		httpapi.WithTenantLifecycle(mgr.Start, mgr.Stop),
+	)
 	httpSrv := &http.Server{
 		Addr:              cfg.Addr(),
 		Handler:           srv.Handler(),
@@ -100,25 +105,19 @@ func run() error {
 		IdleTimeout:       cfg.IdleTimeout,
 	}
 
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
-
-	// Worker async (DB queue) berjalan per tenant pada goroutine sendiri.
-	var wg sync.WaitGroup
 	if cfg.WorkerCount > 0 {
-		for slug, tenantStore := range reg.AllStores() {
-			tenantStore := tenantStore
-			slug := slug
-			for i := 0; i < cfg.WorkerCount; i++ {
-				wg.Add(1)
-				go func(n int) {
-					defer wg.Done()
-					logger.Info("worker dimulai", slog.String("tenant", slug), slog.Int("worker", n))
-					worker.New(tenantStore, logger, cfg.WorkerPoll).Run(ctx)
-				}(i)
+		metas, err := reg.ListMeta()
+		if err != nil {
+			return err
+		}
+		for _, meta := range metas {
+			if meta.Status != store.TenantActive {
+				continue
+			}
+			if tenantStore, ok := reg.StoreFor(meta.Slug); ok {
+				mgr.Start(meta.Slug, tenantStore)
 			}
 		}
-		_ = st
 	}
 
 	errCh := make(chan error, 1)
@@ -131,11 +130,11 @@ func run() error {
 	case err := <-errCh:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			cancel()
-			wg.Wait()
+			mgr.Wait()
 			return err
 		}
 		cancel()
-		wg.Wait()
+		mgr.Wait()
 		return nil
 	case <-ctx.Done():
 		// Graceful shutdown: beri waktu request berjalan selesai.
@@ -146,7 +145,7 @@ func run() error {
 			logger.Error("shutdown HTTP gagal", slog.Any("error", err))
 			return err
 		}
-		wg.Wait()
+		mgr.Wait()
 		logger.Info("shutdown selesai")
 		return nil
 	}
