@@ -28,6 +28,23 @@
 dialog[open] { animation: dialogIn 190ms var(--ease) both; }
 dialog[open]::backdrop { animation: fadeIn 180ms linear both; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Native dialog open/close: discrete display transition + @starting-style entry */
+@supports (transition-behavior: allow-discrete) {
+  dialog {
+    opacity: 0; transform: translateY(10px) scale(0.985);
+    transition: opacity 190ms var(--ease), transform 190ms var(--ease), overlay 190ms allow-discrete, display 190ms allow-discrete;
+  }
+  dialog[open] { opacity: 1; transform: none; animation: none; }
+  @starting-style {
+    dialog[open] { opacity: 0; transform: translateY(10px) scale(0.985); }
+  }
+  dialog::backdrop { opacity: 0; transition: opacity 180ms linear, overlay 180ms allow-discrete, display 180ms allow-discrete; }
+  dialog[open]::backdrop { opacity: 1; animation: none; }
+  @starting-style {
+    dialog[open]::backdrop { opacity: 0; }
+  }
+}
 .toast { animation: toastIn 220ms var(--ease) both; }
 .toast.is-leaving { animation: toastOut 160ms ease-in both; }
 tr.row-flash { animation: rowFlash 1200ms var(--ease); }
@@ -43,6 +60,9 @@ tr.row-flash { animation: rowFlash 1200ms var(--ease); }
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+  dialog, dialog::backdrop {
+    opacity: 1 !important; transform: none !important; transition: none !important;
   }
   .btn.is-loading::after { animation: spin 1.4s linear infinite !important; }
   .p-card:hover, .demo-account:hover { transform: none; }

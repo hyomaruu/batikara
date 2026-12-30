@@ -60,11 +60,12 @@ html:not([data-theme="dark"]) #themeToggle .icon-moon { display: none; }
 }
 .field textarea { padding: 8px 11px; resize: vertical; min-height: 72px; line-height: 1.5; }
 .field select { padding-right: 6px; cursor: pointer; }
-.field input::placeholder, .field textarea::placeholder { color: var(--ink-3); opacity: 0.85; }
-.field input:hover, .field select:hover, .field textarea:hover { border-color: var(--ink-3); }
+.field input::placeholder, .field textarea::placeholder { color: var(--placeholder); opacity: 1; }
+.field input:hover, .field select:hover, .field textarea:hover { border-color: var(--line-hover); }
 .field input:focus, .field select:focus, .field textarea:focus {
   outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-soft);
 }
+.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-soft); }
 .field input[aria-invalid="true"], .field select[aria-invalid="true"], .field textarea[aria-invalid="true"] { border-color: var(--out); box-shadow: 0 0 0 3px var(--out-bg); }
 .field input[type="file"] { padding: 6px 8px; height: auto; }
 .field-hint { font-size: 11.5px; color: var(--ink-3); line-height: 1.45; }
@@ -462,6 +463,18 @@ dialog[open] { display: flex; flex-direction: column; }
 .theme-light { background: linear-gradient(#f1eee7 0 50%, #fffdf8 50% 100%); }
 .theme-dark { background: linear-gradient(#131210 0 50%, #1c1a16 50% 100%); }
 .theme-system { background: linear-gradient(115deg, #131210 0 50%, #f1eee7 50% 100%); }
+.accent-current { font-weight: 650; color: var(--accent-ink); }
+.accent-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.accent-option { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px; text-align: left; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.accent-option:hover { border-color: var(--line-strong); }
+.accent-option.active { border-color: var(--accent-solid); box-shadow: 0 0 0 1px var(--accent-solid); }
+.accent-option strong { font-size: 11.5px; font-weight: 650; line-height: 1.25; }
+.accent-option small { font-size: 10.5px; color: var(--ink-3); }
+.accent-swatch { display: block; width: 100%; height: 22px; margin-bottom: 5px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--line-strong) 70%, transparent); }
+.accent-sogan { background: linear-gradient(120deg, #a6192e 0 55%, #f4e0df 55% 100%); }
+.accent-indigo { background: linear-gradient(120deg, #2c4263 0 55%, #e4e9f1 55% 100%); }
+.accent-pekalongan { background: linear-gradient(120deg, #1f6b4a 0 55%, #e2efe5 55% 100%); }
+.accent-keraton { background: linear-gradient(120deg, #9a6b1c 0 55%, #f6ecd7 55% 100%); }
 
 /* ---------- Command palette ---------- */
 .palette-dialog { width: min(100% - 28px, 600px); }

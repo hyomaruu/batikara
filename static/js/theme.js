@@ -1,8 +1,10 @@
 /* ===== Theme: light / dark / system ===== */
 const KEY = 'kb-theme';
-const ACCENTS = ['sogan', 'indigo', 'pekalongan', 'keraton'];
+export const ACCENTS = ['sogan', 'indigo', 'pekalongan', 'keraton'];
+const ACCENT_LABELS = { sogan: 'Merah Sogan', indigo: 'Biru Indigo', pekalongan: 'Hijau Pekalongan', keraton: 'Emas Keraton' };
 const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 let choice = 'system';
+let currentAccent = 'sogan';
 
 function storedAccent() {
   try {
@@ -17,6 +19,7 @@ function storedAccent() {
 export function applyAccent(value, persist = true) {
   const accent = ACCENTS.includes(String(value || '').toLowerCase()) ? String(value).toLowerCase() : 'sogan';
   const root = document.documentElement;
+  currentAccent = accent;
   if (accent === 'sogan') root.removeAttribute('data-accent');
   else root.dataset.accent = accent;
   if (persist) {
@@ -25,6 +28,27 @@ export function applyAccent(value, persist = true) {
       localStorage.setItem(`kb-accent:${tenant}`, accent);
     } catch { /* abaikan */ }
   }
+  syncAccentControls();
+  return accent;
+}
+
+export function accentLabel(value = currentAccent) {
+  return ACCENT_LABELS[value] || ACCENT_LABELS.sogan;
+}
+
+function onAccentClick(event) {
+  const btn = event.target.closest?.('[data-accent-choice]');
+  if (!btn) return;
+  applyAccent(btn.dataset.accentChoice);
+  document.getElementById('workspaceAccent')?.dispatchEvent(new Event('accentchange', { bubbles: true }));
+}
+
+export function syncAccentControls() {
+  document.querySelectorAll('[data-accent-choice]').forEach((btn) => {
+    const active = btn.dataset.accentChoice === currentAccent;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
 }
 
 function stored() {
@@ -81,6 +105,10 @@ export function initTheme() {
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
     btn.addEventListener('click', () => applyTheme(btn.dataset.themeChoice));
   });
+
+  const accentWrap = document.getElementById('accentOptions');
+  if (accentWrap) accentWrap.addEventListener('click', onAccentClick);
+  syncAccentControls();
 
   const onChange = () => {
     if (choice === 'system') applyTheme('system', false);

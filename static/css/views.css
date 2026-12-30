@@ -37,6 +37,7 @@ body.role-user #view-products .table-card table { min-width: 800px; }
 .quota-row .progress { height: 8px; }
 .workspace-accent { margin-top: 14px; align-items: end; }
 .workspace-accent .field-hint { margin: 0 0 9px; }
+#workspaceAccent:disabled { opacity: 0.6; cursor: not-allowed; }
 .tenant-admin { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .tenant-admin-title { margin: 0 0 10px; font-size: 13px; font-weight: 700; }
 .tenant-admin-table { border: 1px solid var(--line); border-radius: var(--r-sm); }
@@ -86,6 +87,7 @@ body.role-user #view-products .table-card table { min-width: 800px; }
   .theme-options { grid-template-columns: 1fr; }
   .theme-option { display: grid; grid-template-columns: 64px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; }
   .theme-preview { grid-row: 1 / 3; height: 42px; margin: 0; }
+  .accent-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .theme-option strong { margin-top: 0; align-self: end; }
   .theme-option small { align-self: start; }
 }
