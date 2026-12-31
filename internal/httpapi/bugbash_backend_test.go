@@ -68,11 +68,11 @@ func itoa(n int) string {
 
 func TestBugbashStripAPIPrefix(t *testing.T) {
 	cases := map[string]string{
-		"/api/v1/api/orders/1":          "/api/orders/1",
-		"/api/v1/api/products/2/stock":  "/api/products/2/stock",
-		"/api/orders/1":                 "/api/orders/1",
-		"/api/v1/api/users/budi":        "/api/users/budi",
-		"/api/v1/something-else":        "/api/v1/something-else",
+		"/api/v1/api/orders/1":         "/api/orders/1",
+		"/api/v1/api/products/2/stock": "/api/products/2/stock",
+		"/api/orders/1":                "/api/orders/1",
+		"/api/v1/api/users/budi":       "/api/users/budi",
+		"/api/v1/something-else":       "/api/v1/something-else",
 	}
 	for in, want := range cases {
 		if got := stripAPIPrefix(in); got != want {
