@@ -176,4 +176,27 @@ func TestUsageCountsAndStoreQuota(t *testing.T) {
 	if usage.Products != 1 || usage.Users != 0 || usage.Locations < 1 {
 		t.Fatalf("usage = %+v", usage)
 	}
+	// User kena kuota 0 (=1 existing seed? kosong) lalu dibuat, kedua ditolak.
+	if _, err := st.CreateUser("u1", "U1", "admin", "secret123", 1); err != nil {
+		t.Fatalf("CreateUser pertama: %v", err)
+	}
+	if _, err := st.CreateUser("u2", "U2", "admin", "secret123", 1); !errors.Is(err, ErrQuotaExceeded) {
+		t.Fatalf("CreateUser kedua err = %v, want ErrQuotaExceeded", err)
+	}
+	// Location default sudah ada; limit 1 -> create ditolak.
+	if _, err := st.CreateLocation(Location{Code: "TK1", Name: "Toko 1", Kind: "toko"}, "admin", 1); !errors.Is(err, ErrQuotaExceeded) {
+		t.Fatalf("CreateLocation err = %v, want ErrQuotaExceeded", err)
+	}
+	// Unlimited (0) tidak pernah ditolak kuota.
+	if _, err := st.CreateProduct(ProductInput{Name: "Kain C", Category: "Kain"}, "admin", 0); err != nil {
+		t.Fatalf("CreateProduct unlimited: %v", err)
+	}
+}
+
+func TestTenantMetaLimitsJSON(t *testing.T) {
+	m := TenantMeta{Slug: "x", Plan: PlanFree, MaxProducts: 50, MaxUsers: 3, MaxLocations: 1}
+	m.ApplyLimits()
+	if m.Limits.Products != 50 || m.Limits.Users != 3 || m.Limits.Locations != 1 {
+		t.Fatalf("limits = %+v", m.Limits)
+	}
 }
