@@ -61,9 +61,12 @@ func (srv *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := srv.storeFor(r).Restore(*in.Data, keepToken, limits)
 	if errors.Is(err, store.ErrQuotaExceeded) {
+		resource, limit := restoreQuotaInfo(err.Error(), limits)
 		writeJSON(w, http.StatusForbidden, map[string]any{
-			"error": err.Error(),
-			"code":  "quota_exceeded",
+			"error":    err.Error(),
+			"code":     "quota_exceeded",
+			"resource": resource,
+			"limit":    limit,
 		})
 		return
 	}
@@ -80,4 +83,20 @@ func (srv *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	srv.storeFor(r).RecordActivity(actor.Username, "backup.restore",
 		fmt.Sprintf("%d pengguna · %d produk · %d pesanan · %d mutasi", res.Users, res.Products, res.Orders, res.Movements))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "summary": res})
+}
+
+// restoreQuotaInfo mengekstrak resource+limit dari pesan error restore.
+func restoreQuotaInfo(msg string, limits *store.PlanLimits) (string, int) {
+	if limits == nil {
+		return "", 0
+	}
+	switch {
+	case strings.Contains(msg, "products"):
+		return "products", limits.MaxProducts
+	case strings.Contains(msg, "users"):
+		return "users", limits.MaxUsers
+	case strings.Contains(msg, "locations"):
+		return "locations", limits.MaxLocations
+	}
+	return "", 0
 }

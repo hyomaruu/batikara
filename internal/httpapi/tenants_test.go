@@ -457,3 +457,96 @@ func TestCreateProductQuotaExceededReturns403(t *testing.T) {
 		t.Fatalf("limit = %v, want 1", body["limit"])
 	}
 }
+
+func TestPatchTenantV1AndContractJSON(t *testing.T) {
+	srv, reg := newMultiTenantServer(t, "")
+	def, _ := reg.StoreFor("default")
+	if _, err := def.CreateUser("admin", "Admin", "admin", "secret123"); err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	sess, err := def.CreateSession("admin")
+	if err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	// /api/v1 patch plan pro -> 200 + limits nested kontrak.
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/api/tenants/acme", strings.NewReader(`{"plan":"pro"}`))
+	req.Header.Set("Cookie", "session="+sess.Token)
+	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("v1 patch status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	var out map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if out["slug"] != "acme" || out["plan"] != store.PlanPro {
+		t.Fatalf("payload = %v", out)
+	}
+	if lim, _ := out["limits"].(map[string]any); lim == nil || lim["products"] != float64(1000) || lim["users"] != float64(15) || lim["locations"] != float64(5) {
+		t.Fatalf("limits = %v", out["limits"])
+	}
+	// Suspend default -> 400.
+	req = httptest.NewRequest(http.MethodPatch, "/api/tenants/default", strings.NewReader(`{"status":"suspended"}`))
+	req.Header.Set("Cookie", "session="+sess.Token)
+	req.Header.Set("X-CSRF-Token", sess.CSRFToken)
+	rec = httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("suspend default status = %d, want 400; body=%s", rec.Code, rec.Body.String())
+	}
+	// GET /api/tenants metadata memuat plan/status/limits.
+	req = httptest.NewRequest(http.MethodGet, "/api/tenants", nil)
+	req.Header.Set("Cookie", "session="+sess.Token)
+	rec = httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	out = map[string]any{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("decode list: %v", err)
+	}
+	metas, _ := out["metadata"].([]any)
+	found := false
+	for _, m := range metas {
+		mm, _ := m.(map[string]any)
+		if mm != nil && mm["slug"] == "acme" {
+			found = true
+			if mm["plan"] != store.PlanPro || mm["status"] == nil {
+				t.Fatalf("metadata acme = %v", mm)
+			}
+			if lim, _ := mm["limits"].(map[string]any); lim == nil || lim["products"] != float64(1000) {
+				t.Fatalf("metadata limits = %v", mm["limits"])
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("acme tidak ada di metadata list: %v", out["metadata"])
+	}
+	// Workspace kontrak nested limits+usage.
+	st, _ := reg.StoreFor("acme")
+	sessA, err := st.CreateSession("admin")
+	if err != nil {
+		t.Fatalf("CreateSession acme: %v", err)
+	}
+	req = httptest.NewRequest(http.MethodGet, "/api/workspace", nil)
+	req.Header.Set(HeaderTenantID, "acme")
+	req.Header.Set("Cookie", "session="+sessA.Token)
+	rec = httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("workspace status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	out = map[string]any{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("decode workspace: %v", err)
+	}
+	if lim, _ := out["limits"].(map[string]any); lim == nil || lim["products"] != float64(1000) {
+		t.Fatalf("workspace limits = %v", out["limits"])
+	}
+	if usage, _ := out["usage"].(map[string]any); usage == nil || usage["products"] == nil {
+		t.Fatalf("workspace usage = %v", out["usage"])
+	}
+}

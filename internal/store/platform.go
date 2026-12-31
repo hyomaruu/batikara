@@ -51,16 +51,40 @@ func LimitsForPlan(plan string) PlanLimits {
 
 // TenantMeta adalah metadata kontrol-plane satu tenant di platform.db.
 type TenantMeta struct {
-	Slug         string `json:"slug"`
-	Name         string `json:"name"`
-	Plan         string `json:"plan"`
-	Status       string `json:"status"`
-	Accent       string `json:"accent"`
-	MaxProducts  int    `json:"max_products"`
-	MaxUsers     int    `json:"max_users"`
-	MaxLocations int    `json:"max_locations"`
-	CreatedAt    string `json:"created_at"`
-	UpdatedAt    string `json:"updated_at"`
+	Slug      string `json:"slug"`
+	Name      string `json:"name"`
+	Plan      string `json:"plan"`
+	Status    string `json:"status"`
+	Limits    Limits `json:"limits"`
+	Accent    string `json:"accent,omitempty"`
+	CreatedAt string `json:"created_at,omitempty"`
+	UpdatedAt string `json:"updated_at,omitempty"`
+	// Bidang legacy untuk pembaca internal; sinkron dari Limits lewat ApplyLimits.
+	MaxProducts  int `json:"-"`
+	MaxUsers     int `json:"-"`
+	MaxLocations int `json:"-"`
+}
+
+// Limits adalah kuota tenant dalam format kontrak API (0 = unlimited).
+type Limits struct {
+	Products  int `json:"products"`
+	Users     int `json:"users"`
+	Locations int `json:"locations"`
+}
+
+// ApplyLimits menyinkronkan Limits ke bidang legacy.
+func (m *TenantMeta) ApplyLimits() {
+	m.Limits = Limits{Products: m.MaxProducts, Users: m.MaxUsers, Locations: m.MaxLocations}
+}
+
+func metaFromRow(slug, name, plan, status, accent string, maxP, maxU, maxL int, createdAt, updatedAt string) TenantMeta {
+	m := TenantMeta{
+		Slug: slug, Name: name, Plan: plan, Status: status, Accent: accent,
+		CreatedAt: createdAt, UpdatedAt: updatedAt,
+		MaxProducts: maxP, MaxUsers: maxU, MaxLocations: maxL,
+	}
+	m.ApplyLimits()
+	return m
 }
 
 // UsageCounts adalah pemakaian sumber daya tenant saat ini.
@@ -132,17 +156,18 @@ func (r *TenantRegistry) Meta(slug string) (TenantMeta, error) {
 	if r.platform == nil {
 		return TenantMeta{}, ErrNotFound
 	}
-	var m TenantMeta
+	var slug_, name_, plan_, status_, accent_, createdAt_, updatedAt_ string
+	var maxP, maxU, maxL int
 	err := r.platform.QueryRow(`SELECT slug, name, plan, status, accent, max_products, max_users, max_locations, created_at, updated_at
 		FROM tenants WHERE slug = ?`, slug).Scan(
-		&m.Slug, &m.Name, &m.Plan, &m.Status, &m.Accent, &m.MaxProducts, &m.MaxUsers, &m.MaxLocations, &m.CreatedAt, &m.UpdatedAt)
+		&slug_, &name_, &plan_, &status_, &accent_, &maxP, &maxU, &maxL, &createdAt_, &updatedAt_)
 	if err == sql.ErrNoRows {
 		return TenantMeta{}, ErrNotFound
 	}
 	if err != nil {
 		return TenantMeta{}, err
 	}
-	return m, nil
+	return metaFromRow(slug_, name_, plan_, status_, accent_, maxP, maxU, maxL, createdAt_, updatedAt_), nil
 }
 
 // ListMeta mengembalikan metadata semua tenant (urut slug).
@@ -158,11 +183,12 @@ func (r *TenantRegistry) ListMeta() ([]TenantMeta, error) {
 	defer func() { _ = rows.Close() }()
 	out := make([]TenantMeta, 0)
 	for rows.Next() {
-		var m TenantMeta
-		if err := rows.Scan(&m.Slug, &m.Name, &m.Plan, &m.Status, &m.Accent, &m.MaxProducts, &m.MaxUsers, &m.MaxLocations, &m.CreatedAt, &m.UpdatedAt); err != nil {
+		var slug_, name_, plan_, status_, accent_, createdAt_, updatedAt_ string
+		var maxP, maxU, maxL int
+		if err := rows.Scan(&slug_, &name_, &plan_, &status_, &accent_, &maxP, &maxU, &maxL, &createdAt_, &updatedAt_); err != nil {
 			return nil, err
 		}
-		out = append(out, m)
+		out = append(out, metaFromRow(slug_, name_, plan_, status_, accent_, maxP, maxU, maxL, createdAt_, updatedAt_))
 	}
 	return out, rows.Err()
 }
@@ -231,6 +257,7 @@ func (r *TenantRegistry) UpdateTenantMeta(slug, plan, status, accent string, lim
 		return TenantMeta{}, err
 	}
 	next.UpdatedAt = now
+	next.ApplyLimits()
 	return next, nil
 }
 

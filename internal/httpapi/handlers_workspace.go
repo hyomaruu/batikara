@@ -40,6 +40,7 @@ func (srv *Server) handleWorkspace(w http.ResponseWriter, r *http.Request) {
 		MaxUsers:     0,
 		MaxLocations: 0,
 	}
+	meta.ApplyLimits()
 	if srv.registry != nil {
 		m, err := srv.registry.Meta(slug)
 		if errors.Is(err, store.ErrNotFound) {
@@ -57,6 +58,7 @@ func (srv *Server) handleWorkspace(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "gagal membaca pemakaian tenant"})
 		return
 	}
+	meta.ApplyLimits()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"tenant": meta,
 		"usage":  usage,

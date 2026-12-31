@@ -37,14 +37,16 @@ func (s *Store) Restore(d Data, keepToken string, limits *PlanLimits) (RestoreRe
 	}
 	if limits != nil {
 		for _, c := range []struct {
-			n     int
-			limit int
+			n        int
+			limit    int
+			resource string
 		}{
-			{len(d.Products), limits.MaxProducts},
-			{len(d.Users), limits.MaxUsers},
+			{len(d.Products), limits.MaxProducts, "products"},
+			{len(d.Users), limits.MaxUsers, "users"},
+			{len(d.Locations), limits.MaxLocations, "locations"},
 		} {
 			if c.limit > 0 && c.n > c.limit {
-				return RestoreResult{}, fmt.Errorf("%w: jumlah %d melebihi kuota paket %d", ErrQuotaExceeded, c.n, c.limit)
+				return RestoreResult{}, fmt.Errorf("%w: %s %d melebihi kuota paket %d", ErrQuotaExceeded, c.resource, c.n, c.limit)
 			}
 		}
 	}

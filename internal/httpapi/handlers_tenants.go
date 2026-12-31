@@ -221,6 +221,11 @@ func (srv *Server) handleTenantItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if errors.Is(err, store.ErrForbidden) {
+		// Suspend default wajib 400 per kontrak; penolakan lain tetap 403.
+		if slug == "default" && strings.Contains(err.Error(), "dinonaktifkan") {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
 		return
 	} else if err != nil {
