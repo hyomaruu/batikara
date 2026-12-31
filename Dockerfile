@@ -14,7 +14,7 @@ RUN go mod download
 
 COPY . .
 COPY --from=frontend /src/internal/frontendv2/dist ./internal/frontendv2/dist
-RUN CGO_ENABLED=0 go build -tags frontendv2 -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
 
 FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app

@@ -5,7 +5,7 @@ import { fileURLToPath, URL } from 'node:url';
 // Proxy ke Go server lokal (8080) agar `npm run dev` tetap same-origin / cookie aman.
 export default defineConfig({
   plugins: [react()],
-  // Hasil build dibaca embed Go (build tag frontendv2) dari internal/httpapi/dist.
+  // Hasil build dibaca embed Go frontend v2 (default) dari internal/frontendv2/dist.
   build: {
     outDir: fileURLToPath(new URL('../internal/frontendv2/dist', import.meta.url)),
     emptyOutDir: true,

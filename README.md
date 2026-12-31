@@ -1,6 +1,6 @@
 # batikara
 
-Aplikasi web katalog/inventaris batik: Go stdlib + SQLite pure-Go (`modernc.org/sqlite`). Frontend default adalah vanilla JS ES modules (`index.html` + `static/`); frontend v2 React + TypeScript + Vite ada di `frontend/` dan aktif hanya dengan build tag Go `frontendv2` (embed `internal/frontendv2/dist`, v1 tetap fallback). Data di SQLite per tenant (`data.db`, `tenants/<slug>/data.db`); `data.json` hanya seed yang diimpor sekali saat DB pertama kali dibuat. Registry tenant & kuota ada di `platform.db` terpisah.
+Aplikasi web katalog/inventaris batik: Go stdlib + SQLite pure-Go (`modernc.org/sqlite`). Frontend default adalah React + TypeScript + Vite (`frontend/`, di-embed dari `internal/frontendv2/dist`); frontend v1 vanilla JS (`index.html` + `static/`) tetap tersedia via build tag `frontendv1` dan otomatis dipakai sebagai fallback bila `dist` belum dibangun (`npm run build` di `frontend/`). Data di SQLite per tenant (`data.db`, `tenants/<slug>/data.db`); `data.json` hanya seed yang diimpor sekali saat DB pertama kali dibuat. Registry tenant & kuota ada di `platform.db` terpisah.
 
 ## Fitur
 
@@ -10,7 +10,7 @@ Aplikasi web katalog/inventaris batik: Go stdlib + SQLite pure-Go (`modernc.org/
 - **Multi-tenant & kuota** — DB per tenant dipilih via header `X-Tenant-Id` atau subdomain (`APP_BASE_DOMAIN`); tanpa header = tenant `default`. Plan: `free` (50 produk/3 user/1 lokasi), `pro` (1000/15/5), `enterprise` tak terbatas. Tenant `default` tidak bisa dihapus, dinonaktifkan, atau diubah plan-nya. Tenant `suspended` ditolak 403. Ringkasan workspace di `GET /api/workspace`.
 - **Keamanan** — password bcrypt (hash SHA-256+salt lama otomatis di-upgrade saat login pertama); sesi persisten TTL 12 jam (token disimpan sebagai hash); CSRF wajib untuk semua mutasi kecuali login; lockout login 5× gagal/15 menit → 429 + `Retry-After`; audit persisten (retensi 50 entri / 30 hari), termasuk percobaan login dan aksi tenant.
 - **RBAC granular** — permission per aksi (`product.read/write/delete`, `stock.adjust`, `order.read/create/status`, `tenant.manage`, `report.*`, `backup.*`, dll.); peran bawaan `admin`/`user`, peran kustom lewat `/api/roles`.
-- **UI & realtime** — SPA hash router + deep link, SSE perubahan stok (`GET /api/events`, reconnect backoff), tabel virtualized untuk daftar besar, optimistic UI dengan rollback, offline draft dialog produk, preset aksen (`sogan`/`indigo`/`pekalongan`/`keraton`). Frontend v2 React (`frontend/`) adalah migrasi penuh 10 view dengan primitif gerak `motion` + Radix; aktif via `go build -tags frontendv2`.
+- **UI & realtime** — SPA hash router + deep link, SSE perubahan stok (`GET /api/events`, reconnect backoff), tabel virtualized untuk daftar besar, optimistic UI dengan rollback, offline draft dialog produk, preset aksen (`sogan`/`indigo`/`pekalongan`/`keraton`). Frontend v2 React (`frontend/`) adalah migrasi penuh 10 view dengan primitif gerak `motion` + Radix dan kini menjadi default; v1 dipertahankan via `go build -tags frontendv1`.
 - **Backup & jobs** — ekspor backup JSON dan restore terkonfirmasi; antrean jobs persisten diproses worker (retry maks 3×, job tertinggal saat crash di-requeue saat start).
 
 ## Menjalankan
@@ -18,14 +18,13 @@ Aplikasi web katalog/inventaris batik: Go stdlib + SQLite pure-Go (`modernc.org/
 Persyaratan: Go (lihat `go.mod`). Tidak butuh `gcc`/CGO untuk menjalankan aplikasi — SQLite pure-Go. `gcc` hanya perlu untuk `go test -race` lokal.
 
 ```powershell
-go run ./cmd/server
-# atau build binary:
+# Build frontend v2 dulu (embed), lalu server:
+pushd frontend; npm ci; npm run build; popd
 go build -o server.exe ./cmd/server
 .\server.exe
 
-# Frontend v2 (React, embed):
-# npm ci; npm run build  (di frontend/) lalu:
-go build -tags frontendv2 -o server.exe ./cmd/server
+# Server v1 lama (tanpa build frontend):
+go build -tags frontendv1 -o server.exe ./cmd/server
 ```
 
 Mode dev v2: terminal 1 `go run ./cmd/server` (8080), terminal 2 `npm run dev` di `frontend/` (5173, proxy `/api` ke 8080).
@@ -60,7 +59,7 @@ pushd frontend; npm run typecheck; npm run build; popd
 go test -race -count=1 ./...
 ```
 
-CI (`.github/workflows/ci.yml`) menjalankan job terpisah: `golangci-lint`; `Go & JS check` (gofmt, `go vet`, `go test -race`, `go build`, cek sintaks `static/js` + `static/js/views`); `Frontend v2 build` (`npm ci`, `npm run build`, `go build -tags frontendv2`); dan `Docker build` untuk push/PR ke `main`.
+CI (`.github/workflows/ci.yml`) menjalankan job terpisah: `golangci-lint`; `Go & JS check` (gofmt, `go vet`, `go test -race`, `go build`, cek sintaks `static/js` + `static/js/views`); `Frontend v2 build` (`npm ci`, `npm run build`, build default + `-tags frontendv2` +`-tags frontendv1`); dan `Docker build` untuk push/PR ke `main`.
 
 ## Struktur
 
@@ -70,7 +69,7 @@ internal/
   config/                 konfigurasi aplikasi (APP_*)
   httpapi/                handler HTTP: auth, produk, order, user, role, tenant, laporan
                           middleware*.go, helpers_*.go
-  frontendv2/             embed frontend/dist (aktif hanya dengan build tag frontendv2)
+  frontendv2/             embed frontend/dist (default; -tags frontendv1 = legacy v1)
   store/                  SQLite per tenant + platform.db (registry tenant & kuota)
                           migrations.go, business_suppliers_po.go, business_customers_returns.go, profit_loss.go
   logging/                logging terstruktur

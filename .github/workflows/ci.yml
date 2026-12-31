@@ -90,11 +90,13 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
 
-      - name: Build server with embedded frontend v2
+      - name: Build server with embedded frontend v2 (default)
         run: |
           mkdir -p internal/frontendv2/dist
-          go build -tags frontendv2 -o /tmp/server-v2 ./cmd/server
-          echo "Embed frontend v2 OK"
+          go build -o /tmp/server-v2 ./cmd/server
+          go build -tags frontendv2 -o /tmp/server-v2-tagged ./cmd/server
+          go build -tags frontendv1 -o /tmp/server-legacy ./cmd/server
+          echo "Embed frontend v2 (default) + legacy frontendv1 OK"
 
   docker:
     name: Docker build

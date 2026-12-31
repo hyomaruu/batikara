@@ -1,0 +1,4 @@
+// Placeholder embed agar `go build` default (frontend v2) tidak gagal di
+// clone baru yang belum menjalankan `npm run build`. `HasBuild` membedakan
+// placeholder ini dari build Vite asli; handleIndex lalu fallback ke v1 disk.
+// File ini ter-track; isi dist asli di-ignore git.

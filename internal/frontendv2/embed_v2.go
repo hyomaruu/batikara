@@ -1,4 +1,4 @@
-//go:build frontendv2
+//go:build !frontendv1
 
 package frontendv2
 
@@ -14,8 +14,21 @@ import (
 //go:embed dist
 var distFS embed.FS
 
-// Enabled melaporkan embed v2 aktif (hanya dengan build tag frontendv2).
+// Enabled melaporkan embed v2 aktif (default; nonaktif hanya dengan tag frontendv1).
 func Enabled() bool { return true }
+
+// HasBuild melaporkan dist berisi build Vite asli (bukan hanya placeholder .gitkeep).
+func HasBuild() bool {
+	sub, err := fs.Sub(distFS, "dist")
+	if err != nil {
+		return false
+	}
+	if _, err := fs.Stat(sub, "index.html"); err != nil {
+		return false
+	}
+	data, err := fs.ReadFile(sub, "index.html")
+	return err == nil && len(data) > 0
+}
 
 // Handler menyajikan frontend/dist (hasil `npm run build` di frontend/).
 // Aset ber-hash di-cache lama; index.html no-cache agar rilis baru langsung dipakai.

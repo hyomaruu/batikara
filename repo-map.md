@@ -1,6 +1,6 @@
 # Peta Repo batikara
 
-Panduan navigasi cepat: di mana mengubah apa. Dua frontend hidup berdampingan — **v1 default** (`index.html` + `static/`, vanilla JS tanpa build) dan **v2 opt-in** (`frontend/`, React+TS+Vite, aktif hanya dengan build tag Go `frontendv2`). Ringkasan fitur/API ada di `README.md`; file ini menjawab “file mana yang disentuh untuk tugas X”.
+Panduan navigasi cepat: di mana mengubah apa. Dua frontend hidup berdampingan — **v2 default** (`frontend/`, React+TS+Vite, di-embed dari `internal/frontendv2/dist`) dan **v1 legacy** (`index.html` + `static/`, vanilla JS tanpa build, aktif dengan build tag `frontendv1` atau otomatis sebagai fallback bila `dist` belum dibangun). Ringkasan fitur/API ada di `README.md`; file ini menjawab “file mana yang disentuh untuk tugas X”.
 
 ## Alur request (ringkas)
 
@@ -34,7 +34,7 @@ Semua /api/* juga terdaftar di /api/v1/api/* (stripAPIPrefix).
 | Workspace + daftar/patch tenant | `internal/httpapi/handlers_workspace.go`, `handlers_tenants.go` |
 | Peran & izin (`/api/roles`) | `internal/httpapi/handlers_roles.go` |
 | Laporan reorder, jobs, backup/restore | `internal/httpapi/handlers_reports.go`, `handlers_jobs.go`, `handlers_restore.go` |
-| Embed frontend v2 (tag `frontendv2` vs default) | `internal/frontendv2/embed_v2.go`, `embed_default.go` |
+| Embed frontend v2 (default; legacy via tag `frontendv1`) | `internal/frontendv2/embed_v2.go`, `embed_legacy.go` |
 
 ### Store (`internal/store/`, SQLite pure-Go, `SetMaxOpenConns(1)`, WAL)
 
@@ -85,7 +85,7 @@ Entry: `index.html` (shell: login, sidebar, `#mainContent`, dialog global) → `
 
 Semua panggilan API v1 wajib lewat `static/js/api.js` (CSRF + tenant). CSP melarang inline script di HTML.
 
-## Frontend v2 (opt-in, `frontend/`)
+## Frontend v2 (default, `frontend/`)
 
 Entry: `frontend/index.html` → `src/main.tsx` → `src/App.tsx` (router hash, loader sesi/workspace/data/orders bersama, lazy-load per view). Dev: `npm run dev` (5173, proxy `/api` → 8080). Build: `npm run build` menulis ke `internal/frontendv2/dist/` (di-ignore git) untuk embed Go.
 
@@ -124,14 +124,14 @@ Guardrail gerak/desain v2: semua warna dari `tokens.css`; tanpa gradasi dekorati
 | `tenants/<slug>/data.db` | DB per tenant non-default |
 | `platform.db` | Registry tenant: slug, plan, status, accent, kuota |
 | `data.json` | Seed impor sekali saat DB pertama; setelah itu tidak dipakai |
-| `server.exe`, `frontend/node_modules/`, `internal/frontendv2/dist/` | Artefak build (di-ignore) |
+| `server.exe`, `frontend/node_modules/`, `internal/frontendv2/dist/*` (kecuali `.gitkeep`) | Artefak build (di-ignore) |
 
 ## CI/CD & build
 
 | Berkas | Isi |
 | --- | --- |
-| `.github/workflows/ci.yml` | Job: `golangci-lint`; `Go & JS check` (gofmt, vet, `go test -race`, build, sintaks `static/js`+`views/`); `Frontend v2 build` (`npm ci`, build Vite, `go build -tags frontendv2`); `Docker build` |
-| `Dockerfile` | Multi-stage: node build frontend v2 → Go build `-tags frontendv2` (embed) → distroless; salinan `index.html`/`static/` v1 tetap disertakan sebagai fallback disk |
+| `.github/workflows/ci.yml` | Job: `golangci-lint`; `Go & JS check` (gofmt, vet, `go test -race`, build, sintaks `static/js`+`views/`); `Frontend v2 build` (`npm ci`, build Vite, build default + tag lama/legacy); `Docker build` |
+| `Dockerfile` | Multi-stage: node build frontend v2 → Go build default (embed v2) → distroless; salinan `index.html`/`static/` v1 tetap disertakan sebagai fallback disk |
 | `docker-compose.yml` | Jalankan image + volume data |
 
 ## Perintah verifikasi
@@ -140,5 +140,6 @@ Guardrail gerak/desain v2: semua warna dari `tokens.css`; tanpa gradasi dekorati
 go test -count=1 ./...; go vet ./...; go build ./...
 Get-ChildItem static/js/*.js,static/js/views/*.js | ForEach-Object { node --check $_.FullName }
 pushd frontend; npm run typecheck; npm run build; popd
-go build -tags frontendv2 -o server.exe ./cmd/server   # opsional: embed v2
+go build -o server.exe ./cmd/server            # default: embed v2
+go build -tags frontendv1 -o server.exe ./cmd/server  # legacy v1
 ```

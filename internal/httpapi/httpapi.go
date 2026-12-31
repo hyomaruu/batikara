@@ -145,10 +145,12 @@ func (srv *Server) Handler() http.Handler {
 }
 
 func (srv *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
-	// Frontend v2 (React) hanya aktif dengan build tag frontendv2.
-	// Semua path di luar /api/* diteruskan ke handler embed v2 (termasuk
-	// /assets/* dan SPA fallback); rute /api/* selalu ke handler JSON.
-	if frontendv2.Enabled() {
+	// Frontend v2 (React) adalah default embed. Build tag frontendv1
+	// memaksa shell v1; clone baru tanpa `npm run build` (dist hanya
+	// placeholder) juga fallback ke v1 dari disk. Semua path di luar
+	// /api/* diteruskan ke handler embed v2 (termasuk /assets/* dan SPA
+	// fallback); rute /api/* selalu ke handler JSON.
+	if frontendv2.Enabled() && frontendv2.HasBuild() {
 		p := r.URL.Path
 		if p == "/" || p == "/api/v1/" || (!strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/api/v1/api/")) {
 			frontendv2.Handler().ServeHTTP(w, r)

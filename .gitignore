@@ -13,7 +13,8 @@ server.exe
 
 # Frontend v2 (React/Vite): deps + hasil build tidak di-commit
 frontend/node_modules/
-internal/frontendv2/dist/
+internal/frontendv2/dist/*
+!internal/frontendv2/dist/.gitkeep
 
 # OS / editor
 .DS_Store
