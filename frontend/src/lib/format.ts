@@ -80,3 +80,90 @@ export function motifClass(motif: unknown): string {
   if (m.includes('ceplok')) return 'motif-ceplok';
   return 'motif-lainnya';
 }
+
+export function timeAgo(value: unknown): string {
+  if (!value) return '—';
+  const d = new Date(String(value));
+  if (Number.isNaN(d.getTime())) return '—';
+  const diff = Date.now() - d.getTime();
+  if (diff < 0) return formatDate(d);
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return 'baru saja';
+  if (min < 60) return `${min} mnt lalu`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr} jam lalu`;
+  const day = Math.floor(hr / 24);
+  if (day < 7) return `${day} hr lalu`;
+  return formatDate(d);
+}
+
+export function movementTypeLabel(type: string): string {
+  switch (type) {
+    case 'initial': return 'Stok awal';
+    case 'in': return 'Stok masuk';
+    case 'out': return 'Stok keluar';
+    case 'adjust': return 'Koreksi stok';
+    case 'order': return 'Keluar (pesanan)';
+    case 'order-cancel': return 'Kembali (batal pesanan)';
+    default: return 'Mutasi stok';
+  }
+}
+
+export function movementClass(type: string): string {
+  return ['initial', 'in', 'out', 'adjust'].includes(type) ? type : 'adjust';
+}
+
+export function signedDelta(delta: unknown): string {
+  const n = Number(delta) || 0;
+  if (n > 0) return `+${num.format(n)}`;
+  if (n < 0) return `−${num.format(Math.abs(n))}`;
+  return '0';
+}
+
+export type ActivityInfo = { group: string; label: string; cls: string };
+
+export function activityInfo(action: string): ActivityInfo {
+  const map: Record<string, ActivityInfo> = {
+    'login': { group: 'auth', label: 'Masuk', cls: 'tag-outline' },
+    'login.failed': { group: 'auth', label: 'Login gagal', cls: 'tag-outline' },
+    'login.locked': { group: 'auth', label: 'Login terkunci', cls: 'tag-outline' },
+    'role.create': { group: 'user', label: 'Tambah peran', cls: 'tag-user' },
+    'role.update': { group: 'user', label: 'Ubah izin peran', cls: 'tag-user' },
+    'role.delete': { group: 'user', label: 'Hapus peran', cls: 'tag-user' },
+    'activity.purge': { group: 'other', label: 'Bersihkan audit', cls: 'tag-outline' },
+    'logout': { group: 'auth', label: 'Keluar', cls: 'tag-outline' },
+    'product.create': { group: 'product', label: 'Tambah produk', cls: 'tag-admin' },
+    'product.update': { group: 'product', label: 'Ubah produk', cls: 'tag-admin' },
+    'product.delete': { group: 'product', label: 'Hapus produk', cls: 'tag-admin' },
+    'order.create': { group: 'order', label: 'Buat pesanan', cls: 'tag-admin' },
+    'order.pay': { group: 'order', label: 'Lunas', cls: 'tag-admin' },
+    'order.cancel': { group: 'order', label: 'Batal pesanan', cls: 'tag-admin' },
+    'stock.adjust': { group: 'stock', label: 'Stok', cls: 'tag-admin' },
+    'user.create': { group: 'user', label: 'Tambah pengguna', cls: 'tag-user' },
+    'user.delete': { group: 'user', label: 'Hapus pengguna', cls: 'tag-user' },
+    'profile.update': { group: 'profile', label: 'Profil', cls: 'tag-outline' },
+    'backup.export': { group: 'other', label: 'Backup data', cls: 'tag-outline' },
+    'backup.restore': { group: 'other', label: 'Pulihkan data', cls: 'tag-outline' },
+  };
+  return map[action] || { group: 'other', label: action || 'Aksi', cls: 'tag-outline' };
+}
+
+export function csvEscape(value: unknown): string {
+  const s = String(value ?? '');
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export function downloadCSV(filename: string, header: string[], rows: (string | number)[][]): void {
+  const esc = (cols: (string | number)[]) => cols.map(csvEscape).join(',');
+  const lines = [header, ...rows].map(esc).join('\r\n');
+  const blob = new Blob(['\uFEFF' + lines], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1200);
+}

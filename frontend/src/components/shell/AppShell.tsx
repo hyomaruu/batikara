@@ -2,12 +2,17 @@ import styles from './AppShell.module.css';
 import { ACCENTS, ACCENT_LABELS, useTheme } from './ThemeProvider';
 import type { Profile, Workspace } from '../../lib/types';
 import { initials } from '../../lib/format';
+import { VIEW_TITLES, type ViewKey } from '../../lib/router';
 import type { ReactNode } from 'react';
 
 type AppShellProps = {
   user: Profile | null;
   workspace: Workspace | null;
   onLogout: () => void;
+  view: ViewKey;
+  onNavigate: (view: ViewKey) => void;
+  pendingOrders?: number;
+  lowStock?: number;
   children: ReactNode;
 };
 
@@ -24,7 +29,7 @@ const NAV_ITEMS = [
   { key: 'settings', label: 'Pengaturan' },
 ] as const;
 
-export function AppShell({ user, workspace, onLogout, children }: AppShellProps) {
+export function AppShell({ user, workspace, onLogout, view, onNavigate, pendingOrders = 0, lowStock = 0, children }: AppShellProps) {
   const { resolved, toggleTheme, accent, setAccent } = useTheme();
   const isAdmin = user?.role === 'admin';
 
@@ -57,7 +62,8 @@ export function AppShell({ user, workspace, onLogout, children }: AppShellProps)
           {NAV_ITEMS.map((item) => {
             const adminOnly = 'adminOnly' in item && item.adminOnly;
             if (adminOnly && !isAdmin) return null;
-            const active = item.key === 'products';
+            const active = item.key === view;
+            const badge = item.key === 'orders' && pendingOrders > 0 ? pendingOrders : item.key === 'overview' && lowStock > 0 ? lowStock : 0;
             return (
               <button
                 key={item.key}
@@ -65,11 +71,10 @@ export function AppShell({ user, workspace, onLogout, children }: AppShellProps)
                 className={[styles.navItem, active ? styles.navActive : ''].filter(Boolean).join(' ')}
                 aria-current={active ? 'page' : undefined}
                 data-view={item.key}
-                disabled={item.key !== 'products'}
-                title={item.key !== 'products' ? 'Belum dimigrasi di Tahap 1' : undefined}
+                onClick={() => onNavigate(item.key)}
               >
                 <span>{item.label}</span>
-                {item.key !== 'products' ? <span className={styles.soonTag}>Tahap 2</span> : null}
+                {badge > 0 ? <span className={styles.navBadge}>{badge}</span> : null}
               </button>
             );
           })}
@@ -119,10 +124,10 @@ export function AppShell({ user, workspace, onLogout, children }: AppShellProps)
         <header className={styles.topbar}>
           <div className={styles.topbarTitle}>
             <span className={styles.topEyebrow}>Ruang kerja</span>
-            <strong className={styles.topTitle}>Produk</strong>
+            <strong className={styles.topTitle}>{VIEW_TITLES[view]}</strong>
           </div>
           <div className={styles.topActions}>
-            <span className={styles.stageTag}>Frontend v2 · Tahap 1</span>
+            <span className={styles.stageTag}>Frontend v2</span>
           </div>
         </header>
         <main className={styles.main} id="mainContent" tabIndex={-1}>
