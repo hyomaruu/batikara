@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 
 	"batikara/internal/store"
@@ -79,34 +78,5 @@ func (srv *Server) handleWorkspace(w http.ResponseWriter, r *http.Request) {
 		"users":         usage.Users,
 		"locations":     usage.Locations,
 		"permissions":   permissions,
-	})
-}
-
-func (srv *Server) quotaLimit(r *http.Request, resource string) (int, error) {
-	if srv.registry == nil {
-		return 0, nil
-	}
-	meta, err := srv.registry.Meta(srv.tenantSlug(r))
-	if err != nil {
-		return 0, err
-	}
-	switch resource {
-	case "products":
-		return meta.MaxProducts, nil
-	case "users":
-		return meta.MaxUsers, nil
-	case "locations":
-		return meta.MaxLocations, nil
-	default:
-		return 0, nil
-	}
-}
-
-func writeQuotaExceeded(w http.ResponseWriter, resource string, limit int) {
-	writeJSON(w, http.StatusForbidden, map[string]any{
-		"error":    fmt.Sprintf("kuota %s tercapai", resource),
-		"code":     "quota_exceeded",
-		"resource": resource,
-		"limit":    limit,
 	})
 }

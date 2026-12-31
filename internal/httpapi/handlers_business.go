@@ -382,11 +382,3 @@ func (srv *Server) handleProfitLossDispatch(w http.ResponseWriter, r *http.Reque
 	}
 	writeJSON(w, http.StatusOK, pl)
 }
-
-// stripAPIPrefix menghapus prefix /api/v1 bila ada agar parsing path konsisten.
-func stripAPIPrefix(p string) string {
-	if strings.HasPrefix(p, "/api/v1/api/") {
-		return strings.TrimPrefix(p, "/api/v1")
-	}
-	return p
-}
