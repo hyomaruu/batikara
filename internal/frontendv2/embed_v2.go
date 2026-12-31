@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-//go:embed dist
+//go:embed all:dist
 var distFS embed.FS
 
 // Enabled melaporkan embed v2 aktif (default; nonaktif hanya dengan tag frontendv1).
