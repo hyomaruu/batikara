@@ -53,6 +53,11 @@ func (r *statusRecorder) Flush() {
 	}
 }
 
+// Unwrap mengembalikan writer asli agar http.ResponseController bisa mengakses deadline/Flush.
+func (r *statusRecorder) Unwrap() http.ResponseWriter {
+	return r.ResponseWriter
+}
+
 // securityHeaders menetapkan header hardening untuk semua respons.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
