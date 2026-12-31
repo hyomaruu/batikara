@@ -26,6 +26,7 @@ import { initBusiness, loadBusinessData, renderProfitLoss } from './business.js'
 import { initReorder, openReorderDialog, refreshReorderReport, getReorderReport } from './reorder.js';
 import { initDeleteDialog, openDeleteDialog } from './delete-dialog.js';
 import { toastSuccess, toastError, toastInfo } from './toast.js';
+import { mountReportsView } from './views/reports.js';
 
 let booted = false;
 let gPrefixAt = 0;
@@ -408,6 +409,7 @@ export async function initApp() {
   if (booted) return;
   booted = true;
 
+  mountReportsView(document.getElementById('mainContent'));
   initTheme();
   initAuth({ onLogin: handleLogin });
   initShell({
