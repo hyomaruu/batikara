@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { api } from './lib/api';
 import type { AppData, Movement, Order, Profile, Workspace } from './lib/types';
@@ -7,19 +7,22 @@ import { ThemeProvider } from './components/shell/ThemeProvider';
 import { ToastProvider } from './components/shell/Toast';
 import { AppShell } from './components/shell/AppShell';
 import { LoginPage } from './pages/LoginPage';
-import { ProductsPage } from './features/products/ProductsPage';
-import { OverviewPage } from './features/overview/OverviewPage';
-import { OrdersPage } from './features/orders/OrdersPage';
-import { UsersPage } from './features/users/UsersPage';
-import { ActivityPage } from './features/activity/ActivityPage';
-import { LocationsPage } from './features/business/LocationsPage';
-import { PurchasesPage } from './features/business/PurchasesPage';
-import { CustomersPage } from './features/business/CustomersPage';
-import { ReportsPage } from './features/reports/ReportsPage';
-import { SettingsPage } from './features/settings/SettingsPage';
+import { WarmSkeleton } from './components/motion';
 import './styles/tokens.css';
 import './styles/motifs.css';
 import './styles/toast.css';
+
+// Code-split per view: chunk view dimuat saat pertama kali dibuka.
+const ProductsPage = lazy(() => import('./features/products/ProductsPage').then((m) => ({ default: m.ProductsPage })));
+const OverviewPage = lazy(() => import('./features/overview/OverviewPage').then((m) => ({ default: m.OverviewPage })));
+const OrdersPage = lazy(() => import('./features/orders/OrdersPage').then((m) => ({ default: m.OrdersPage })));
+const UsersPage = lazy(() => import('./features/users/UsersPage').then((m) => ({ default: m.UsersPage })));
+const ActivityPage = lazy(() => import('./features/activity/ActivityPage').then((m) => ({ default: m.ActivityPage })));
+const LocationsPage = lazy(() => import('./features/business/LocationsPage').then((m) => ({ default: m.LocationsPage })));
+const PurchasesPage = lazy(() => import('./features/business/PurchasesPage').then((m) => ({ default: m.PurchasesPage })));
+const CustomersPage = lazy(() => import('./features/business/CustomersPage').then((m) => ({ default: m.CustomersPage })));
+const ReportsPage = lazy(() => import('./features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })));
+const SettingsPage = lazy(() => import('./features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 function RootApp() {
   const [user, setUser] = useState<Profile | null>(null);
@@ -157,6 +160,8 @@ function RootApp() {
 
   const parsed = parseHash(window.location.hash);
   const deepLinkOrderId = view === 'orders' && parsed.segments[1] ? Number(parsed.segments[1]) : null;
+  const focusProductId =
+    view === 'products' && parsed.segments[1] ? Number(parsed.segments[1]) : null;
 
   const handleNavigateGuarded = useCallback(
     (next: ViewKey) => {
@@ -191,14 +196,20 @@ function RootApp() {
           movements={data.movements as Movement[]}
           canWrite={canWrite}
           onNavigate={handleNavigateGuarded}
-          onOpenProduct={(id) => { window.location.hash = buildHash('products'); void id; }}
-          onRestock={() => handleNavigateGuarded('products')}
+          onOpenProduct={(id) => { window.history.pushState(null, '', `#/products/${id}`); setView('products'); setRouteKey((k) => k + 1); }}
+          onRestock={(id) => { window.history.pushState(null, '', `#/products/${id}`); setView('products'); setRouteKey((k) => k + 1); }}
           onQuickAdd={() => handleNavigateGuarded('products')}
         />
       );
       break;
     case 'products':
-      content = <ProductsPage canWrite={canWrite} canDelete={canDelete} />;
+      content = (
+        <ProductsPage
+          canWrite={canWrite}
+          canDelete={canDelete}
+          focusProductId={focusProductId && Number.isFinite(focusProductId) ? focusProductId : null}
+        />
+      );
       break;
     case 'orders':
       content = (
@@ -240,7 +251,13 @@ function RootApp() {
       );
       break;
     default:
-      content = <ProductsPage canWrite={canWrite} canDelete={canDelete} />;
+      content = (
+        <ProductsPage
+          canWrite={canWrite}
+          canDelete={canDelete}
+          focusProductId={focusProductId && Number.isFinite(focusProductId) ? focusProductId : null}
+        />
+      );
       break;
   }
 
@@ -254,7 +271,9 @@ function RootApp() {
       pendingOrders={pendingOrders}
       lowStock={lowStock}
     >
-      <div key={`${view}-${routeKey}`}>{content}</div>
+      <Suspense fallback={<WarmSkeleton lines={4} />}>
+        <div key={`${view}-${routeKey}`}>{content}</div>
+      </Suspense>
     </AppShell>
   );
 }

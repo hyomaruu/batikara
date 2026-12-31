@@ -9,6 +9,9 @@ import styles from './ProductsPage.module.css';
 type ProductsPageProps = {
   canWrite: boolean;
   canDelete: boolean;
+  // Deep link dari Ringkasan (#/products/{id}): bila produk ada di halaman
+  // katalog berjalan, Drawer ubah dibuka otomatis sekali.
+  focusProductId?: number | null;
 };
 
 type StatusFilter = '' | 'ok' | 'low' | 'out';
@@ -27,7 +30,7 @@ function emptyForm(p?: Product | null): ProductInput {
   };
 }
 
-export function ProductsPage({ canWrite, canDelete }: ProductsPageProps) {
+export function ProductsPage({ canWrite, canDelete, focusProductId }: ProductsPageProps) {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -132,6 +135,18 @@ export function ProductsPage({ canWrite, canDelete }: ProductsPageProps) {
     setFormError('');
     setDrawerOpen(true);
   };
+
+  // Deep link Ringkasan: buka Drawer ubah sekali bila produk ada di halaman berjalan.
+  const focusHandledRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!focusProductId || !canWrite || drawerOpen) return;
+    if (focusHandledRef.current === focusProductId) return;
+    const target = products.find((p) => p.id === focusProductId);
+    if (target) {
+      focusHandledRef.current = focusProductId;
+      openEdit(target);
+    }
+  }, [focusProductId, canWrite, drawerOpen, products]);
 
   const setField = <K extends keyof ProductInput>(key: K, value: ProductInput[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
