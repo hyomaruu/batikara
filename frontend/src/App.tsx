@@ -153,15 +153,30 @@ function RootApp() {
   const canPurge = permissions.includes('activity.purge');
 
   const pendingOrders = useMemo(() => orders.filter((o) => o.status === 'pending').length, [orders]);
-  const lowStock = useMemo(
-    () => data.products.filter((p) => (Number(p.stock) || 0) <= (Number(p.min_stock) || 0)).length,
-    [data.products],
-  );
 
   const parsed = parseHash(window.location.hash);
   const deepLinkOrderId = view === 'orders' && parsed.segments[1] ? Number(parsed.segments[1]) : null;
   const focusProductId =
     view === 'products' && parsed.segments[1] ? Number(parsed.segments[1]) : null;
+  const focusAction: 'detail' | 'edit' | 'stock' | 'new' | null =
+    view === 'products'
+      ? parsed.params.get('action') === 'stock'
+        ? 'stock'
+        : parsed.params.get('action') === 'new'
+          ? 'new'
+          : parsed.params.get('action') === 'edit'
+            ? 'edit'
+            : focusProductId
+              ? 'detail'
+              : null
+      : null;
+
+  const openProductFocus = useCallback((id: number | null, action: 'detail' | 'edit' | 'stock' | 'new') => {
+    const hash = action === 'new' ? '#/products?action=new' : `#/products/${id}?action=${action}`;
+    window.history.pushState(null, '', hash);
+    setView('products');
+    setRouteKey((k) => k + 1);
+  }, []);
 
   const handleNavigateGuarded = useCallback(
     (next: ViewKey) => {
@@ -196,9 +211,9 @@ function RootApp() {
           movements={data.movements as Movement[]}
           canWrite={canWrite}
           onNavigate={handleNavigateGuarded}
-          onOpenProduct={(id) => { window.history.pushState(null, '', `#/products/${id}`); setView('products'); setRouteKey((k) => k + 1); }}
-          onRestock={(id) => { window.history.pushState(null, '', `#/products/${id}`); setView('products'); setRouteKey((k) => k + 1); }}
-          onQuickAdd={() => handleNavigateGuarded('products')}
+          onOpenProduct={(id) => openProductFocus(id, 'detail')}
+          onRestock={(id) => openProductFocus(id, 'stock')}
+          onQuickAdd={() => openProductFocus(null, 'new')}
         />
       );
       break;
@@ -207,7 +222,11 @@ function RootApp() {
         <ProductsPage
           canWrite={canWrite}
           canDelete={canDelete}
+          isAdmin={isAdmin}
           focusProductId={focusProductId && Number.isFinite(focusProductId) ? focusProductId : null}
+          focusAction={focusAction}
+          movements={data.movements as Movement[]}
+          onDataChanged={() => void refreshAll()}
         />
       );
       break;
@@ -255,7 +274,11 @@ function RootApp() {
         <ProductsPage
           canWrite={canWrite}
           canDelete={canDelete}
+          isAdmin={isAdmin}
           focusProductId={focusProductId && Number.isFinite(focusProductId) ? focusProductId : null}
+          focusAction={focusAction}
+          movements={data.movements as Movement[]}
+          onDataChanged={() => void refreshAll()}
         />
       );
       break;
@@ -265,11 +288,14 @@ function RootApp() {
     <AppShell
       user={user}
       workspace={workspace}
+      products={data.products}
       onLogout={onLogout}
       view={view}
       onNavigate={handleNavigateGuarded}
+      onOpenProductFocus={(id, action) => openProductFocus(id, action)}
+      onQuickAdd={() => openProductFocus(null, 'new')}
+      onRefresh={() => void refreshAll()}
       pendingOrders={pendingOrders}
-      lowStock={lowStock}
     >
       <Suspense fallback={<WarmSkeleton lines={4} />}>
         <div key={`${view}-${routeKey}`}>{content}</div>

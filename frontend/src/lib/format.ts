@@ -167,3 +167,56 @@ export function downloadCSV(filename: string, header: string[], rows: (string | 
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1200);
 }
+
+// Port parseCSV + parseLooseInt dari static/js/util.js (impor CSV produk).
+export function parseLooseInt(value: unknown, fallback = 0): number {
+  const raw = String(value ?? '').trim();
+  if (raw === '') return fallback;
+  const negative = raw.startsWith('-');
+  const digits = raw.replace(/[^\d]/g, '');
+  if (digits === '') return fallback;
+  const n = Number(digits);
+  if (!Number.isFinite(n)) return fallback;
+  return negative ? -n : n;
+}
+
+export function parseCSV(text: string): string[][] {
+  const source = String(text ?? '').replace(/^\uFEFF/, '');
+  const firstLine = source.split(/\r?\n/, 1)[0] || '';
+  const tabs = (firstLine.match(/\t/g) || []).length;
+  const semis = (firstLine.match(/;/g) || []).length;
+  const commas = (firstLine.match(/,/g) || []).length;
+  const delim = tabs > commas && tabs >= semis ? '\t' : (semis > commas ? ';' : ',');
+
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+
+  const pushRow = () => {
+    row.push(field);
+    field = '';
+    if (row.some((v) => v.trim() !== '')) rows.push(row);
+    row = [];
+  };
+
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (source[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delim) {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && source[i + 1] === '\n') i++;
+      pushRow();
+    } else field += ch;
+  }
+  if (field !== '' || row.length) pushRow();
+  return rows;
+}
