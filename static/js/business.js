@@ -10,6 +10,10 @@ let handlers = {};
 let locationsCache = [];
 let suppliersCache = [];
 let customersCache = [];
+let transfersCache = [];
+let posCache = [];
+let receivablesCache = [];
+let returnsCache = [];
 let bizBusy = false;
 
 function val(id) { return $id(id)?.value || ''; }
@@ -23,8 +27,40 @@ async function loadLocations() {
   return locationsCache;
 }
 
+async function loadTransfers() {
+  try {
+    const res = await api('/api/transfers');
+    transfersCache = Array.isArray(res?.transfers) ? res.transfers : [];
+  } catch { transfersCache = []; }
+  return transfersCache;
+}
+
+async function loadPOs() {
+  try {
+    const res = await api('/api/purchase-orders');
+    posCache = Array.isArray(res?.purchase_orders) ? res.purchase_orders : [];
+  } catch { posCache = []; }
+  return posCache;
+}
+
+async function loadReceivables() {
+  try {
+    const res = await api('/api/receivables');
+    receivablesCache = Array.isArray(res?.receivables) ? res.receivables : [];
+  } catch { receivablesCache = []; }
+  return receivablesCache;
+}
+
+async function loadReturns() {
+  try {
+    const res = await api('/api/returns');
+    returnsCache = Array.isArray(res?.returns) ? res.returns : [];
+  } catch { returnsCache = []; }
+  return returnsCache;
+}
+
 export async function loadBusinessData() {
-  await Promise.all([loadLocations(), loadSuppliers(), loadCustomers()]);
+  await Promise.all([loadLocations(), loadSuppliers(), loadCustomers(), loadTransfers(), loadPOs(), loadReceivables(), loadReturns()]);
   renderLocations();
   renderPurchases();
   renderCustomers();
@@ -46,9 +82,7 @@ export function renderLocations() {
     </tr>`).join('');
   }
   const tBody = $id('transferBody');
-  if (tBody) {
-    loadTransfersInto(tBody);
-  }
+  if (tBody) renderTransfersInto(tBody);
   fillLocationSelects();
 }
 
@@ -62,19 +96,14 @@ function fillLocationSelects() {
   }
 }
 
-async function loadTransfersInto(tBody) {
-  try {
-    const res = await api('/api/transfers');
-    const list = Array.isArray(res?.transfers) ? res.transfers : [];
-    tBody.innerHTML = list.length ? list.map((t) => {
-      const from = locationsCache.find((l) => Number(l.id) === Number(t.from_location_id))?.code || t.from_location_id;
-      const to = locationsCache.find((l) => Number(l.id) === Number(t.to_location_id))?.code || t.to_location_id;
-      const items = (t.items || []).map((i) => `${escapeHTML(findProduct(i.product_id)?.name || ('#' + i.product_id))} ×${formatNumber(i.qty)}`).join(', ');
-      return `<tr><td class="mono">${escapeHTML(t.code)}</td><td>${escapeHTML(from)} → ${escapeHTML(to)}</td><td>${escapeHTML(items)}</td><td>${escapeHTML(formatDate(t.created_at))}</td><td>${escapeHTML(t.status)}</td></tr>`;
-    }).join('') : '<tr><td colspan="5"><div class="empty-state"><strong>Belum ada transfer</strong><p>Transfer stok antar lokasi akan tampil di sini.</p></div></td></tr>';
-  } catch {
-    tBody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><strong>Gagal memuat transfer</strong></div></td></tr>';
-  }
+function renderTransfersInto(tBody) {
+  const list = transfersCache;
+  tBody.innerHTML = list.length ? list.map((t) => {
+    const from = locationsCache.find((l) => Number(l.id) === Number(t.from_location_id))?.code || t.from_location_id;
+    const to = locationsCache.find((l) => Number(l.id) === Number(t.to_location_id))?.code || t.to_location_id;
+    const items = (t.items || []).map((i) => `${escapeHTML(findProduct(i.product_id)?.name || ('#' + i.product_id))} ×${formatNumber(i.qty)}`).join(', ');
+    return `<tr><td class="mono">${escapeHTML(t.code)}</td><td>${escapeHTML(from)} → ${escapeHTML(to)}</td><td>${escapeHTML(items)}</td><td>${escapeHTML(formatDate(t.created_at))}</td><td>${escapeHTML(t.status)}</td></tr>`;
+  }).join('') : '<tr><td colspan="5"><div class="empty-state"><strong>Belum ada transfer</strong><p>Transfer stok antar lokasi akan tampil di sini.</p></div></td></tr>';
 }
 
 export function openLocationDialog() {
@@ -120,7 +149,7 @@ async function submitTransfer(event) {
   try {
     const tr = await api('/api/transfers', { method: 'POST', body });
     $id('transferDialog')?.close();
-    await Promise.all([handlers.refresh?.(), loadLocations()]);
+    await Promise.all([handlers.refresh?.(), loadLocations(), loadTransfers()]);
     renderLocations();
     toastSuccess(`Transfer ${tr?.code || ''} selesai.`);
   } catch (err) { setAlert('transferError', err.message || 'Gagal membuat transfer.'); }
@@ -159,22 +188,17 @@ export function renderPurchases() {
       : '<tr><td colspan="4"><div class="empty-state"><strong>Belum ada supplier</strong><p>Tambah supplier untuk membuat PO.</p></div></td></tr>';
   }
   const poBody = $id('poBody');
-  if (poBody) loadPOsInto(poBody);
+  if (poBody) renderPOsInto(poBody);
 }
 
-async function loadPOsInto(poBody) {
-  try {
-    const res = await api('/api/purchase-orders');
-    const list = Array.isArray(res?.purchase_orders) ? res.purchase_orders : [];
-    poBody.innerHTML = list.length ? list.map((po) => {
-      const sup = suppliersCache.find((s) => Number(s.id) === Number(po.supplier_id));
-      const items = (po.items || []).map((i) => `${escapeHTML(i.product_name || findProduct(i.product_id)?.name || ('#' + i.product_id))} ×${formatNumber(i.qty)}`).join(', ');
-      const canReceive = po.status === 'draft' || po.status === 'ordered';
-      return `<tr><td class="mono">${escapeHTML(po.code)}</td><td>${escapeHTML(sup?.name || ('#' + po.supplier_id))}</td><td>${escapeHTML(items)}</td><td class="num">${formatIDR(po.total)}</td><td><span class="tag ${po.status === 'received' ? 'tag-admin' : 'tag-outline'}">${escapeHTML(po.status)}</span></td><td class="num">${canReceive && isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" data-po-receive="${po.id}">Terima PO</button>` : ''}</td></tr>`;
-    }).join('') : '<tr><td colspan="6"><div class="empty-state"><strong>Belum ada PO</strong><p>Purchase order akan tampil di sini.</p></div></td></tr>';
-  } catch {
-    poBody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><strong>Gagal memuat PO</strong></div></td></tr>';
-  }
+function renderPOsInto(poBody) {
+  const list = posCache;
+  poBody.innerHTML = list.length ? list.map((po) => {
+    const sup = suppliersCache.find((s) => Number(s.id) === Number(po.supplier_id));
+    const items = (po.items || []).map((i) => `${escapeHTML(i.product_name || findProduct(i.product_id)?.name || ('#' + i.product_id))} ×${formatNumber(i.qty)}`).join(', ');
+    const canReceive = po.status === 'draft' || po.status === 'ordered';
+    return `<tr><td class="mono">${escapeHTML(po.code)}</td><td>${escapeHTML(sup?.name || ('#' + po.supplier_id))}</td><td>${escapeHTML(items)}</td><td class="num">${formatIDR(po.total)}</td><td><span class="tag ${po.status === 'received' ? 'tag-admin' : 'tag-outline'}">${escapeHTML(po.status)}</span></td><td class="num">${canReceive && isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" data-po-receive="${po.id}">Terima PO</button>` : ''}</td></tr>`;
+  }).join('') : '<tr><td colspan="6"><div class="empty-state"><strong>Belum ada PO</strong><p>Purchase order akan tampil di sini.</p></div></td></tr>';
 }
 
 export function openSupplierDialog() { $id('supplierDialog')?.showModal(); requestAnimationFrame(() => $id('supName')?.focus()); }
@@ -219,7 +243,7 @@ async function submitPO(event) {
   try {
     const po = await api('/api/purchase-orders', { method: 'POST', body });
     $id('poDialog')?.close();
-    renderPurchases();
+    await loadPOs(); renderPurchases();
     toastSuccess(`PO ${po?.code || ''} dibuat (draf).`);
   } catch (err) { setAlert('poError', err.message || 'Gagal membuat PO.'); }
   finally { bizBusy = false; setBusy($id('savePoBtn'), false); }
@@ -230,7 +254,7 @@ async function receivePO(id) {
   bizBusy = true;
   try {
     const po = await api(`/api/purchase-orders/${id}/receive`, { method: 'POST', body: {} });
-    await Promise.all([handlers.refresh?.(), loadLocations()]);
+    await Promise.all([handlers.refresh?.(), loadLocations(), loadPOs()]);
     renderPurchases(); renderLocations();
     toastSuccess(`PO ${po?.code || ''} diterima. Stok bertambah.`);
   } catch (err) { toastError(err.message || 'Gagal menerima PO.'); }
@@ -252,31 +276,21 @@ export function renderCustomers() {
   body.innerHTML = customersCache.length ? customersCache.map((c) => `<tr><td class="mono">${escapeHTML(c.code)}</td><td>${escapeHTML(c.name)}</td><td>${escapeHTML(c.phone || '—')}</td><td class="num">${c.credit_limit ? formatIDR(c.credit_limit) : '—'}</td></tr>`).join('')
     : '<tr><td colspan="4"><div class="empty-state"><strong>Belum ada pelanggan</strong><p>Master pelanggan belum diisi.</p></div></td></tr>';
   const recBody = $id('receivableBody');
-  if (recBody) loadReceivablesInto(recBody);
+  if (recBody) renderReceivablesInto(recBody);
   const retBody = $id('returnBody');
-  if (retBody) loadReturnsInto(retBody);
+  if (retBody) renderReturnsInto(retBody);
 }
 
-async function loadReceivablesInto(recBody) {
-  try {
-    const res = await api('/api/receivables');
-    const list = Array.isArray(res?.receivables) ? res.receivables : [];
-    recBody.innerHTML = list.length ? list.map((r) => `<tr><td class="mono">${escapeHTML(r.order_code)}</td><td>${escapeHTML(r.customer_name)}</td><td class="num">${formatIDR(r.total)}</td><td class="num">${formatIDR(r.refunded)}</td><td class="num"><strong>${formatIDR(r.outstanding)}</strong></td><td class="num">${isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" data-rec-settle="${r.order_id}">Lunasi</button>` : ''}</td></tr>`).join('')
-      : '<tr><td colspan="6"><div class="empty-state"><strong>Tidak ada piutang terbuka</strong><p>Semua pesanan sudah lunas.</p></div></td></tr>';
-  } catch {
-    recBody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><strong>Gagal memuat piutang</strong></div></td></tr>';
-  }
+function renderReceivablesInto(recBody) {
+  const list = receivablesCache;
+  recBody.innerHTML = list.length ? list.map((r) => `<tr><td class="mono">${escapeHTML(r.order_code)}</td><td>${escapeHTML(r.customer_name)}</td><td class="num">${formatIDR(r.total)}</td><td class="num">${formatIDR(r.refunded)}</td><td class="num"><strong>${formatIDR(r.outstanding)}</strong></td><td class="num">${isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" data-rec-settle="${r.order_id}">Lunasi</button>` : ''}</td></tr>`).join('')
+    : '<tr><td colspan="6"><div class="empty-state"><strong>Tidak ada piutang terbuka</strong><p>Semua pesanan sudah lunas.</p></div></td></tr>';
 }
 
-async function loadReturnsInto(retBody) {
-  try {
-    const res = await api('/api/returns');
-    const list = Array.isArray(res?.returns) ? res.returns : [];
-    retBody.innerHTML = list.length ? list.map((r) => `<tr><td class="mono">${escapeHTML(r.code)}</td><td>${escapeHTML(r.order_id)}</td><td>${escapeHTML(r.reason || '—')}</td><td class="num">${r.is_refund ? formatIDR(r.refund_amount) : '—'}</td><td>${r.restock ? 'Restok' : 'Tanpa restok'}</td></tr>`).join('')
-      : '<tr><td colspan="5"><div class="empty-state"><strong>Belum ada retur</strong><p>Retur/refund akan tampil di sini.</p></div></td></tr>';
-  } catch {
-    retBody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><strong>Gagal memuat retur</strong></div></td></tr>';
-  }
+function renderReturnsInto(retBody) {
+  const list = returnsCache;
+  retBody.innerHTML = list.length ? list.map((r) => `<tr><td class="mono">${escapeHTML(r.code)}</td><td>${escapeHTML(r.order_id)}</td><td>${escapeHTML(r.reason || '—')}</td><td class="num">${r.is_refund ? formatIDR(r.refund_amount) : '—'}</td><td>${r.restock ? 'Restok' : 'Tanpa restok'}</td></tr>`).join('')
+    : '<tr><td colspan="5"><div class="empty-state"><strong>Belum ada retur</strong><p>Retur/refund akan tampil di sini.</p></div></td></tr>';
 }
 
 export function openCustomerDialog() { $id('customerDialog')?.showModal(); requestAnimationFrame(() => $id('cusName')?.focus()); }
@@ -301,8 +315,8 @@ async function settleReceivable(orderId) {
   bizBusy = true;
   try {
     await api(`/api/receivables/${orderId}/settle`, { method: 'POST', body: {} });
+    await Promise.all([handlers.refresh?.(), loadReceivables()]);
     renderCustomers();
-    await handlers.refresh?.();
     toastSuccess('Piutang dilunasi.');
   } catch (err) { toastError(err.message || 'Gagal melunasi piutang.'); }
   finally { bizBusy = false; }
@@ -348,8 +362,8 @@ async function submitReturn(event) {
   try {
     const ret = await api('/api/returns', { method: 'POST', body });
     $id('returnDialog')?.close();
+    await Promise.all([handlers.refresh?.(), loadReturns(), loadReceivables()]);
     renderCustomers();
-    await handlers.refresh?.();
     toastSuccess(`Retur ${ret?.code || ''} tercatat.`);
   } catch (err) { setAlert('returnError', err.message || 'Gagal mencatat retur.'); }
   finally { bizBusy = false; setBusy($id('saveReturnBtn'), false); }
