@@ -1,0 +1,21 @@
+.flash {
+  animation: stockFlash var(--flash-ms, 550ms) var(--ease) both;
+  border-radius: 4px;
+  padding: 0 2px;
+  margin: 0 -2px;
+}
+
+@keyframes stockFlash {
+  0% {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: var(--accent-ink);
+  }
+  100% {
+    background: transparent;
+    color: inherit;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash { animation: none; }
+}

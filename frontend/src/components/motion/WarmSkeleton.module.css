@@ -1,0 +1,21 @@
+.wrap { display: flex; flex-direction: column; gap: 8px; }
+
+.line {
+  display: block;
+  height: 14px;
+  border-radius: var(--r-sm);
+  background: linear-gradient(100deg, var(--surface-2) 0%, var(--surface-3) 28%, var(--surface-2) 56%, var(--surface-2) 100%);
+  background-size: 220% 100%;
+  animation: warmShimmer 1.5s var(--ease) infinite;
+}
+
+.short { width: 62%; }
+
+@keyframes warmShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line { animation: none; background: var(--surface-3); }
+}

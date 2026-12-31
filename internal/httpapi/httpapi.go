@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"batikara/internal/frontendv2"
 	"batikara/internal/store"
 )
 
@@ -144,6 +145,16 @@ func (srv *Server) Handler() http.Handler {
 }
 
 func (srv *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
+	// Frontend v2 (React) hanya aktif dengan build tag frontendv2.
+	// Semua path di luar /api/* diteruskan ke handler embed v2 (termasuk
+	// /assets/* dan SPA fallback); rute /api/* selalu ke handler JSON.
+	if frontendv2.Enabled() {
+		p := r.URL.Path
+		if p == "/" || p == "/api/v1/" || (!strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/api/v1/api/")) {
+			frontendv2.Handler().ServeHTTP(w, r)
+			return
+		}
+	}
 	if r.URL.Path != "/" {
 		http.NotFound(w, r)
 		return

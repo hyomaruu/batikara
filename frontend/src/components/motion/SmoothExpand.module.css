@@ -1,0 +1,5 @@
+.wrap {
+  overflow: hidden;
+}
+
+.inner { min-width: 0; }
