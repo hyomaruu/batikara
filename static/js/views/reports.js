@@ -20,7 +20,7 @@ const REPORTS_HTML = `
 
 export function mountReportsView(mainEl) {
   if (!mainEl || mainEl.querySelector('#view-reports')) return;
-  const settings = mainEl.querySelector('#view-settings');
-  if (settings) settings.insertAdjacentHTML('beforebegin', REPORTS_HTML);
+  const next = mainEl.querySelector('#view-settings');
+  if (next) next.insertAdjacentHTML('beforebegin', REPORTS_HTML);
   else mainEl.insertAdjacentHTML('beforeend', REPORTS_HTML);
 }
