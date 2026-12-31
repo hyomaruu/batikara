@@ -78,7 +78,7 @@ func (srv *Server) handleRoleItem(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	raw := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/roles/"), "/")
+	raw := strings.Trim(strings.TrimPrefix(stripAPIPrefix(r.URL.Path), "/api/roles/"), "/")
 	name, err := url.PathUnescape(raw)
 	if err != nil || !roleNameRe.MatchString(name) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "peran tidak ditemukan"})

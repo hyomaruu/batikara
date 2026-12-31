@@ -14,7 +14,7 @@ import (
 
 // parseProductPath memecah /api/products/{id} dan /api/products/{id}/stock.
 func parseProductPath(r *http.Request) (int, string, bool) {
-	raw := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/products/"), "/")
+	raw := strings.Trim(strings.TrimPrefix(stripAPIPrefix(r.URL.Path), "/api/products/"), "/")
 	if raw == "" {
 		return 0, "", false
 	}
@@ -299,7 +299,7 @@ func (srv *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	raw := strings.TrimPrefix(r.URL.Path, "/api/users/")
+	raw := strings.TrimPrefix(stripAPIPrefix(r.URL.Path), "/api/users/")
 	username, err := url.PathUnescape(raw)
 	if err != nil || username == "" || strings.Contains(username, "/") {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "username tidak valid"})

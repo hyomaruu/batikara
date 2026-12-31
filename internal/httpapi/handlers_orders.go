@@ -79,7 +79,7 @@ func (srv *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 
 // handleOrderItem menangani /api/orders/{id} (PATCH status: paid|cancelled).
 func (srv *Server) handleOrderItem(w http.ResponseWriter, r *http.Request) {
-	raw := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/orders/"), "/")
+	raw := strings.Trim(strings.TrimPrefix(stripAPIPrefix(r.URL.Path), "/api/orders/"), "/")
 	id, err := strconv.Atoi(raw)
 	if err != nil || id <= 0 {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "pesanan tidak ditemukan"})
