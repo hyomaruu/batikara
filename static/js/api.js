@@ -59,10 +59,13 @@ export async function api(path, options = {}) {
   }
 
   if (!res.ok) {
+    // 403 quota/suspended dan 404 tenant: error jelas untuk toast/panel pemanggil.
+    // Hanya 401 yang memicu kb:unauthorized → redirect login (lihat bawah).
     let message = (data && data.error) || `Permintaan gagal (${res.status}).`;
     if (data?.code === 'quota_exceeded') {
+      const resource = { products: 'produk', users: 'pengguna', locations: 'lokasi' }[data.resource] || data.resource || '';
       const limit = Number.isFinite(data.limit) ? ` (batas ${data.limit})` : '';
-      message = `${data.error || 'Kuota tercapai'}${limit}.`;
+      message = `Kuota ${resource ? `${resource} ` : ''}tercapai${limit}.`.replace('  ', ' ');
     } else if (data?.code === 'tenant_suspended') {
       message = data.error || 'Workspace sedang dinonaktifkan.';
     } else if (res.status === 404 && /tenant/i.test(message)) {

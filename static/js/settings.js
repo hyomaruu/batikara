@@ -45,9 +45,62 @@ function currentTenant() {
 let workspaceCache = null;
 
 function canManageTenants() {
-  return currentTenant() === 'default'
-    && Array.isArray(workspaceCache?.permissions)
-    && workspaceCache.permissions.includes('tenant.manage');
+  if (currentTenant() !== 'default') return false;
+  // Kontrak /api/workspace tidak menjamin field permissions; bila backend
+  // mengirimnya pakai itu, fallback ke role admin (seed admin = tenant.manage).
+  const perms = workspaceCache?.permissions;
+  if (Array.isArray(perms)) return perms.includes('tenant.manage');
+  return state.user?.role === 'admin';
+}
+
+// Normalisasi respons workspace ke bentuk kontrak:
+// {slug,name,plan,status,limits:{products,users,locations},usage:{...}}
+// Toleran bentuk lama (ws.tenant + max_* / usage datar) hanya sebagai fallback.
+function normalizeWorkspace(ws) {
+  if (!ws || typeof ws !== 'object') return null;
+  const tenant = ws.tenant && typeof ws.tenant === 'object' ? ws.tenant : {};
+  const pick = (...vals) => vals.find((v) => v !== undefined && v !== null && v !== '');
+  const limits = (ws.limits && typeof ws.limits === 'object') ? ws.limits : {};
+  const usage = (ws.usage && typeof ws.usage === 'object') ? ws.usage : {};
+  const usageFrom = {
+    products: pick(usage.products, ws.products, tenant.products),
+    users: pick(usage.users, ws.users, tenant.users),
+    locations: pick(usage.locations, ws.locations, tenant.locations),
+  };
+  return {
+    slug: pick(ws.slug, tenant.slug),
+    name: pick(ws.name, tenant.name),
+    plan: pick(ws.plan, tenant.plan),
+    status: pick(ws.status, tenant.status),
+    accent: pick(ws.accent, tenant.accent),
+    permissions: ws.permissions,
+    limits: {
+      products: pick(limits.products, tenant.max_products, ws.max_products),
+      users: pick(limits.users, tenant.max_users, ws.max_users),
+      locations: pick(limits.locations, tenant.max_locations, ws.max_locations),
+    },
+    usage: usageFrom,
+    raw: ws,
+  };
+}
+
+// Normalisasi satu TenantMeta (GET /api/tenants metadata / PATCH response)
+// ke bentuk kontrak {slug,name,plan,status,limits:{...}}.
+function normalizeTenantMeta(t) {
+  if (!t || typeof t !== 'object') return null;
+  const limits = (t.limits && typeof t.limits === 'object') ? t.limits : {};
+  const pick = (...vals) => vals.find((v) => v !== undefined && v !== null && v !== '');
+  return {
+    slug: pick(t.slug),
+    name: pick(t.name),
+    plan: pick(t.plan),
+    status: pick(t.status),
+    limits: {
+      products: pick(limits.products, t.max_products),
+      users: pick(limits.users, t.max_users),
+      locations: pick(limits.locations, t.max_locations),
+    },
+  };
 }
 
 function quotaRow(label, used, limit) {
@@ -64,18 +117,12 @@ function quotaRow(label, used, limit) {
 }
 
 function renderWorkspace() {
-  const ws = workspaceCache;
+  const ws = normalizeWorkspace(workspaceCache);
   if (!ws) return;
-  const tenant = ws.tenant || ws;
-  const usage = ws.usage || {};
-  const limits = ws.limits || {
-    products: tenant.max_products,
-    users: tenant.max_users,
-    locations: tenant.max_locations,
-  };
-  const plan = String(tenant.plan || 'free').toLowerCase();
-  const status = String(tenant.status || 'active').toLowerCase();
-  const accent = String(tenant.accent || 'sogan').toLowerCase();
+  const { usage, limits } = ws;
+  const plan = String(ws.plan || 'free').toLowerCase();
+  const status = String(ws.status || 'active').toLowerCase();
+  const accent = String(ws.accent || 'sogan').toLowerCase();
   const nameEl = $id('workspaceName');
   const slugEl = $id('workspaceSlug');
   const planEl = $id('workspacePlan');
@@ -94,8 +141,8 @@ function renderWorkspace() {
       ? 'Preset diterapkan ke seluruh tombol, tab aktif, dan indikator.'
       : 'Hanya pengelola tenant default yang dapat mengubah aksen.';
   }
-  if (nameEl) nameEl.textContent = tenant.name || tenant.slug || '—';
-  if (slugEl) slugEl.textContent = tenant.slug || '—';
+  if (nameEl) nameEl.textContent = ws.name || ws.slug || '—';
+  if (slugEl) slugEl.textContent = ws.slug || currentTenant() || '—';
   if (planEl) {
     planEl.textContent = plan;
     planEl.className = 'tag tag-outline';
@@ -106,9 +153,9 @@ function renderWorkspace() {
   }
   if (quotaEl) {
     quotaEl.innerHTML = [
-      quotaRow('Produk', usage.products, limits.products ?? tenant.max_products),
-      quotaRow('Pengguna', usage.users, limits.users ?? tenant.max_users),
-      quotaRow('Lokasi', usage.locations, limits.locations ?? tenant.max_locations),
+      quotaRow('Produk', usage.products, limits.products),
+      quotaRow('Pengguna', usage.users, limits.users),
+      quotaRow('Lokasi', usage.locations, limits.locations),
     ].join('');
   }
 }
@@ -123,6 +170,12 @@ function renderWorkspaceError(message) {
   if (quotaEl) quotaEl.innerHTML = '';
 }
 
+function tenantLimitText(lim) {
+  const n = Number(lim);
+  if (!Number.isFinite(n) || n <= 0) return 'Tak terbatas';
+  return String(n);
+}
+
 function renderTenantAdmin(metas = [], show = false) {
   const panel = $id('tenantAdminPanel');
   const body = $id('tenantAdminBody');
@@ -134,17 +187,22 @@ function renderTenantAdmin(metas = [], show = false) {
   }
   setAlert('tenantAdminError', '');
   const plans = ['free', 'pro', 'enterprise'];
-  body.innerHTML = metas.map((t) => {
+  const rows = (Array.isArray(metas) ? metas : [])
+    .map(normalizeTenantMeta)
+    .filter((t) => t && t.slug);
+  body.innerHTML = rows.map((t) => {
     const slug = String(t.slug || '');
     const status = t.status === 'suspended' ? 'suspended' : 'active';
-    const options = plans.map((p) => `<option value="${p}"${p === t.plan ? ' selected' : ''}>${p}</option>`).join('');
+    const plan = String(t.plan || 'free').toLowerCase();
+    const options = plans.map((p) => `<option value="${p}"${p === plan ? ' selected' : ''}>${p}</option>`).join('');
     const isDefault = slug === 'default';
     const actionLabel = status === 'active' ? 'Nonaktifkan' : 'Aktifkan';
     const disabled = isDefault && status === 'active'
       ? ' disabled title="Tenant default tidak dapat dinonaktifkan"'
       : '';
+    const limitsText = `Produk ${tenantLimitText(t.limits.products)} · Pengguna ${tenantLimitText(t.limits.users)} · Lokasi ${tenantLimitText(t.limits.locations)}`;
     return `<tr>
-      <td><strong>${escapeHTML(t.name || slug)}</strong><span class="cell-sub mono">${escapeHTML(slug)}</span></td>
+      <td><strong>${escapeHTML(t.name || slug)}</strong><span class="cell-sub mono">${escapeHTML(slug)}</span><span class="cell-sub">${escapeHTML(limitsText)}</span></td>
       <td><select data-tenant-plan="${escapeHTML(slug)}" aria-label="Paket tenant ${escapeHTML(slug)}">${options}</select></td>
       <td><span class="tag ${status === 'active' ? 'tag-admin' : 'tag-danger'}">${escapeHTML(status)}</span></td>
       <td class="num"><button type="button" class="btn btn-sm ${status === 'active' ? 'btn-danger-ghost' : 'btn-outline'}" data-tenant-toggle="${escapeHTML(slug)}" data-tenant-status="${status}"${disabled}>${actionLabel}</button></td>
@@ -153,11 +211,25 @@ function renderTenantAdmin(metas = [], show = false) {
 }
 
 async function updateTenant(slug, body, successMessage) {
+  setAlert('tenantAdminError', '');
   try {
-    await api(`/api/tenants/${encodeURIComponent(slug)}`, { method: 'PATCH', body });
+    const updated = await api(`/api/tenants/${encodeURIComponent(slug)}`, { method: 'PATCH', body });
+    const meta = normalizeTenantMeta(updated);
+    if (meta && meta.slug === currentTenant()) {
+      workspaceCache = {
+        ...(workspaceCache || {}),
+        slug: meta.slug,
+        name: meta.name ?? workspaceCache?.name,
+        plan: meta.plan ?? workspaceCache?.plan,
+        status: meta.status ?? workspaceCache?.status,
+        limits: meta.limits,
+      };
+    }
     toastSuccess(successMessage);
   } catch (err) {
-    toastError(err?.message || 'Gagal memperbarui tenant.');
+    const msg = err?.message || 'Gagal memperbarui tenant.';
+    setAlert('tenantAdminError', msg);
+    toastError(msg);
   }
   await loadSettingsData();
 }
@@ -206,14 +278,16 @@ function onTenantAdminClick(event) {
 
 async function loadSettingsData() {
   try {
-    workspaceCache = await api('/api/workspace');
+    const raw = await api('/api/workspace');
+    workspaceCache = normalizeWorkspace(raw);
+    if (!workspaceCache) throw new Error('Data workspace tidak valid.');
     setAlert('workspaceError', '');
     renderWorkspace();
   } catch (err) {
     workspaceCache = null;
     renderWorkspaceError(err?.message || 'Gagal memuat data workspace.');
   }
-  if (workspaceCache) applyAccent(workspaceCache.tenant?.accent || workspaceCache.accent || 'sogan', false);
+  if (workspaceCache) applyAccent(workspaceCache.accent || 'sogan', false);
   syncAccentControls();
   await loadTenantList();
 }
@@ -231,12 +305,23 @@ async function loadTenantList() {
   }
   try {
     const res = await api('/api/tenants');
-    const list = Array.isArray(res?.tenants) ? res.tenants : ['default'];
-    sel.innerHTML = list.map((t) => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
+    // Kontrak: GET /api/tenants berisi per-tenant plan/status/limits.
+    // Backend saat ini: {tenants: [slug], metadata: [TenantMeta]} — terima keduanya.
+    const asObjects = Array.isArray(res?.tenants) && res.tenants.every((t) => t && typeof t === 'object');
+    const metas = asObjects
+      ? res.tenants
+      : (Array.isArray(res?.metadata) ? res.metadata : []);
+    const slugs = metas
+      .map((t) => (typeof t === 'string' ? t : t?.slug))
+      .filter(Boolean);
+    const list = (Array.isArray(res?.tenants) && !asObjects ? res.tenants : slugs);
+    const finalList = list.length ? list : ['default'];
+    sel.innerHTML = finalList.map((t) => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
     sel.value = currentTenant();
-    renderTenantAdmin(Array.isArray(res?.metadata) ? res.metadata : [], true);
-  } catch {
+    renderTenantAdmin(metas.length ? metas : finalList.map((s) => ({ slug: s })), true);
+  } catch (err) {
     sel.innerHTML = `<option value="${escapeHTML(currentTenant())}">${escapeHTML(currentTenant())}</option>`;
+    setAlert('tenantAdminError', err?.message || 'Gagal memuat daftar tenant.');
     renderTenantAdmin([], false);
   }
 }
