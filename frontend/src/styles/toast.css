@@ -1,0 +1,30 @@
+/* Toast v2: papan kecil tanpa chip melompat, warna dari token status. */
+.v2-toasts {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 32px));
+}
+
+.v2-toast {
+  padding: 11px 13px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--elev-1);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: var(--shadow-md);
+}
+
+html[data-theme='dark'] .v2-toast {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), var(--shadow-md);
+}
+
+.v2-toast-success { border-color: var(--ok-line); background: var(--elev-1); color: var(--ok); }
+.v2-toast-error { border-color: var(--out-line); color: var(--out); }
+.v2-toast-info { color: var(--ink-2); }

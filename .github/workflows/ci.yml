@@ -65,6 +65,37 @@ jobs:
           done
           echo "Semua JS valid"
 
+  frontend:
+    name: Frontend v2 build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install & build frontend v2
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Build server with embedded frontend v2
+        run: |
+          mkdir -p internal/frontendv2/dist
+          go build -tags frontendv2 -o /tmp/server-v2 ./cmd/server
+          echo "Embed frontend v2 OK"
+
   docker:
     name: Docker build
     runs-on: ubuntu-latest

@@ -11,6 +11,10 @@ data.json.pre-restore.bak
 server.exe
 *.exe
 
+# Frontend v2 (React/Vite): deps + hasil build tidak di-commit
+frontend/node_modules/
+internal/frontendv2/dist/
+
 # OS / editor
 .DS_Store
 Thumbs.db
