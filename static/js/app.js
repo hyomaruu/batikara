@@ -26,6 +26,16 @@ import { initBusiness, loadBusinessData, renderProfitLoss } from './business.js'
 import { initReorder, openReorderDialog, refreshReorderReport, getReorderReport } from './reorder.js';
 import { initDeleteDialog, openDeleteDialog } from './delete-dialog.js';
 import { toastSuccess, toastError, toastInfo } from './toast.js';
+import { mountReportsView } from './views/reports.js';
+import { mountOverviewView } from './views/overview.js';
+import { mountProductsView } from './views/products.js';
+import { mountOrdersView } from './views/orders.js';
+import { mountUsersView } from './views/users.js';
+import { mountActivityView } from './views/activity.js';
+import { mountLocationsView } from './views/locations.js';
+import { mountPurchasesView } from './views/purchases.js';
+import { mountCustomersView } from './views/customers.js';
+import { mountSettingsView } from './views/settings.js';
 
 let booted = false;
 let gPrefixAt = 0;
@@ -408,6 +418,17 @@ export async function initApp() {
   if (booted) return;
   booted = true;
 
+  const mainEl = document.getElementById('mainContent');
+  mountOverviewView(mainEl);
+  mountProductsView(mainEl);
+  mountOrdersView(mainEl);
+  mountUsersView(mainEl);
+  mountActivityView(mainEl);
+  mountLocationsView(mainEl);
+  mountPurchasesView(mainEl);
+  mountCustomersView(mainEl);
+  mountReportsView(mainEl);
+  mountSettingsView(mainEl);
   initTheme();
   initAuth({ onLogin: handleLogin });
   initShell({
