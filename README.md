@@ -1,51 +1,30 @@
 # batikara
 
-Aplikasi web katalog/inventaris batik berbasis Go (hanya stdlib + SQLite) dengan frontend vanilla JS (ES modules, tanpa framework/build step). Data tersimpan di SQLite (`data.db`); file `data.json` lama hanya dipakai sebagai seed impor pertama kali database dibuat.
+Aplikasi web katalog/inventaris batik: Go stdlib + SQLite pure-Go (`modernc.org/sqlite`), frontend vanilla JS ES modules tanpa framework/build step. Data di SQLite per tenant (`data.db`, `tenants/<slug>/data.db`); `data.json` hanya seed yang diimpor sekali saat DB pertama kali dibuat. Registry tenant & kuota ada di `platform.db` terpisah.
 
 ## Fitur
 
-- **Katalog produk** — CRUD produk (nama, SKU unik case-insensitive, motif, kategori, material, asal, supplier, harga, HPP, stok) dengan pencarian/filter/sort/paginasi, impor ekspor CSV.
-- **Stok & mutasi** — penyesuaian stok tercatat sebagai riwayat mutasi (before/after) yang tidak bisa diubah; saran pembelian ulang (reorder) untuk stok di bawah minimum.
-- **Pesanan (order)** — buat pesanan (stok otomatis berkurang, harga di-snapshot), transisi status `pending → paid / cancelled` (pembatalan mengembalikan stok), idempotensi order via `idempotency_key`, optimistic locking via `version`, cetak nota.
-- **Autentikasi & keamanan**
-  - Password ter-hash **bcrypt**; akun lama (SHA-256 + salt) otomatis di-upgrade saat login pertama.
-  - Sesi persisten di SQLite (token disimpan sebagai hash, TTL 12 jam), revoke saat logout/hapus user/restore.
-  - **CSRF**: cookie `csrf_token` + header `X-CSRF-Token` wajib untuk semua mutasi (kecuali login); sesi lama pulih otomatis via `GET /api/csrf`.
-  - **Lockout login**: 5× gagal dalam 15 menit per username+IP → terkunci 15 menit (HTTP 429 + `Retry-After`).
-  - **Audit persisten** — termasuk percobaan login (`login.failed`, `login.locked`) dan aksi tenant (`tenant.create`, `tenant.update`, `tenant.delete`); retensi 50 entri / 30 hari, purga khusus admin.
-- **RBAC granular** — 16 permission per aksi (`product.read/write/delete`, `stock.adjust`, `order.read/create/status`, `user.read/write/delete`, `role.manage`, `report.read`, `backup.export/restore`, `activity.read/purge`). Peran bawaan `admin` (semua izin) dan `user`; peran kustom dapat dibuat/diubah lewat `/api/roles`.
-- **Multi-gudang/multi-toko** — lokasi (gudang/toko) dengan stok per lokasi; total produk = jumlah semua lokasi. **Transfer stok** antar lokasi tercatat sebagai dua mutasi (out/in) per lokasi.
-- **Supplier & purchase order (PO)** — PO draft → diterima menambah stok lokasi tujuan + mutasi masuk; penerimaan ganda ditolak.
-- **Pelanggan & piutang** — master pelanggan (kode, batas kredit), order dapat ditautkan ke pelanggan; piutang terbuka = order pending dikurangi refund retur; pelunasan via `/api/receivables/{id}/settle`.
-- **Retur/refund** — retur atas order (qty tidak boleh melebihi terjual−sudah diretur), opsional restock ke lokasi asal order dan/atau refund rupiah yang mengurangi piutang.
-- **Diskon & pajak order** — `discount` rupiah dan `tax_rate_bps` (basis poin) dihitung server: total = subtotal − diskon + pajak (pajak atas subtotal−diskon, pembulatan rupiah).
-- **Laporan laba-rugi** (`GET /api/reports/profit-loss`) — atas order paid: revenue, diskon, pajak, refund, COGS dari snapshot cost per item, gross profit.
-- **Multi-tenant (DB per tenant)** — header `X-Tenant-Id` atau subdomain (`APP_BASE_DOMAIN`) memilih database tenant (`tenants/<slug>/`); tanpa header = tenant default. Metadata tenant (plan, status, accent, kuota) disimpan di `platform.db`. Buat tenant via `POST /api/tenants`, ubah via `PATCH /api/tenants/{slug}`, hapus via `DELETE /api/tenants/{slug}` (izin `tenant.manage`, hanya dari tenant default). Daftar tenant dipaginasi (`limit`/`offset`). Tenant default tidak bisa dihapus/dinonaktifkan atau diubah plan/kuotanya. Frontend mengirim header dari `localStorage.tenant`. Data antar-tenant terisolasi penuh.
-- **Preset aksen** — `sogan` (bawaan), `indigo`, `pekalongan`, `keraton`; diatur lewat `PATCH /api/tenants/{slug}` field `accent`. Information workspace tersedia di `GET /api/workspace`.
-- **Backup & restore** — ekspor backup JSON (`/api/backup`) dan restore terkonfirmasi (`/api/restore`); data lama disalin ke `data.json.pre-restore.bak` sebelum ditimpa.
+- **Katalog & stok** — CRUD produk (SKU unik case-insensitive, harga/HPP), pencarian/filter/sort/paginasi dari server, impor/ekspor CSV. Penyesuaian stok tercatat sebagai mutasi (before/after) yang immutable; saran reorder untuk stok di bawah minimum.
+- **Pesanan** — stok berkurang otomatis, harga item di-snapshot, status `pending → paid / cancelled` (batal mengembalikan stok), idempotensi via `idempotency_key`, optimistic locking via `version`, cetak nota.
+- **Bisnis** — multi-lokasi & transfer stok antar lokasi; supplier & purchase order (PO draft → diterima menambah stok); pelanggan, piutang terbuka, pelunasan; retur/refund (opsional restock); diskon & pajak order dihitung server; laporan laba-rugi atas order `paid`.
+- **Multi-tenant & kuota** — DB per tenant dipilih via header `X-Tenant-Id` atau subdomain (`APP_BASE_DOMAIN`); tanpa header = tenant `default`. Plan: `free` (50 produk/3 user/1 lokasi), `pro` (1000/15/5), `enterprise` tak terbatas. Tenant `default` tidak bisa dihapus, dinonaktifkan, atau diubah plan-nya. Tenant `suspended` ditolak 403. Ringkasan workspace di `GET /api/workspace`.
+- **Keamanan** — password bcrypt (hash SHA-256+salt lama otomatis di-upgrade saat login pertama); sesi persisten TTL 12 jam (token disimpan sebagai hash); CSRF wajib untuk semua mutasi kecuali login; lockout login 5× gagal/15 menit → 429 + `Retry-After`; audit persisten (retensi 50 entri / 30 hari), termasuk percobaan login dan aksi tenant.
+- **RBAC granular** — permission per aksi (`product.read/write/delete`, `stock.adjust`, `order.read/create/status`, `tenant.manage`, `report.*`, `backup.*`, dll.); peran bawaan `admin`/`user`, peran kustom lewat `/api/roles`.
+- **UI & realtime** — SPA hash router + deep link, SSE perubahan stok (`GET /api/events`, reconnect backoff), tabel virtualized untuk daftar besar, optimistic UI dengan rollback, offline draft dialog produk, preset aksen (`sogan`/`indigo`/`pekalongan`/`keraton`).
+- **Backup & jobs** — ekspor backup JSON dan restore terkonfirmasi; antrean jobs persisten diproses worker (retry maks 3×, job tertinggal saat crash di-requeue saat start).
 
-- **Router SPA + deep link** — hash router (`#/products?q=&status=&page=`, `#/products/{id}`, `#/orders/{id}`); filter produk tersinkron ke hash (replace), navigasi view memakai push; back/forward bekerja.
-- **Realtime stok (SSE)** — `GET /api/events` memancarkan event `stock` pada setiap perubahan stok (produk/order/transfer/PO/retur); UI memperbarui angka stok tanpa reload penuh, produk asing memicu refresh data. Reconnect otomatis dengan backoff.
-- **Pagination server-side** — daftar produk dimuat per halaman dari `/api/products` (search/filter/sort/page di server); opsi 5/10/25/50/100 per halaman.
-- **Tabel virtualized** — untuk halaman besar (≥50) hanya jendela baris di sekitar posisi gulir yang dirender (DOM tetap kecil).
-- **Optimistic UI** — simpan produk & sesuaikan stok menerapkan perubahan lokal lebih dulu dan rollback otomatis bila server menolak.
-- **Offline draft** — isi dialog tambah/ubah produk tersimpan otomatis di localStorage dan dipulihkan saat dialog dibuka lagi; dibersihkan setelah simpan sukses. (Draft order sudah tersedia sebelumnya.)
-- **UI bisnis lengkap** — view Lokasi & Transfer, Pembelian (supplier + PO + penerimaan), Pelanggan (master, piutang terbuka, retur/refund), serta Laporan Laba-Rugi dengan filter periode; deep link tersedia untuk view baru.
-- **Ganti password sendiri** (`PUT /api/me/password`) dengan verifikasi password lama; sesi lain dicabut otomatis.
-- **Security headers** — CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy pada semua respons.
 ## Menjalankan
 
-Persyaratan: Go ≥ 1.27 (lihat `go.mod`). Tidak butuh `gcc`/`CGO` — driver SQLite `modernc.org/sqlite` murni Go.
+Persyaratan: Go (lihat `go.mod`). Tidak butuh `gcc`/CGO untuk menjalankan aplikasi — SQLite pure-Go. `gcc` hanya perlu untuk `go test -race` lokal.
 
 ```powershell
-cd batikara
 go run ./cmd/server
 # atau build binary:
 go build -o server.exe ./cmd/server
 .\server.exe
 ```
 
-Server jalan di http://localhost:8080 (port bisa diubah via env `PORT`). Saat start pertama, `data.db` dibuat dan `data.json` diimpor sekali; setelah itu database yang berlaku (perubahan `data.json` manual diabaikan).
+Server jalan di http://localhost:8080 (default `APP_PORT=8080`). Saat start pertama, DB dibuat dan `data.json` diimpor sekali; setelah itu database yang berlaku.
 
 ### Akun demo
 
@@ -54,39 +33,41 @@ Server jalan di http://localhost:8080 (port bisa diubah via env `PORT`). Saat st
 | `admin` | `admin123` | admin |
 | `user` | `user123` | user |
 
-> Ganti password/username ini sebelum dipakai nyata. Password hanya bisa diubah oleh admin lewat pembuatan akun baru (belum ada endpoint ganti password).
+> Ganti kredensial demo sebelum dipakai nyata. Ganti password sendiri: `PUT /api/me/password`.
 
 ## Testing
 
 ```powershell
+# full check
 go test -count=1 ./...
 go vet ./...
+go build ./...
 gofmt -l .
+
+# JS syntax
+Get-ChildItem static/js/*.js | ForEach-Object { node --check $_.FullName }
+
+# race (butuh gcc/MinGW di PATH)
+go test -race -count=1 ./...
 ```
 
-Suite `internal/store` mencakup: operasi produk/order/reorder/restore, integritas (unique constraint, optimistic locking, idempotensi lintas restart, retensi audit), migrasi SQLite + impor legacy, bcrypt + upgrade hash lama, sesi persisten/expiry/revoke/CSRF verify, lockout login, dan RBAC granular.
-
-CI (`.github/workflows/ci.yml`) menjalankan gofmt check, `go vet`, `go test`, `go build`, dan cek sintaks seluruh `static/js` pada setiap push/PR ke `main`.
+CI (`.github/workflows/ci.yml`) menjalankan gofmt check, `go vet`, `go test -race`, `go build`, cek sintaks `static/js`, dan Docker build untuk push/PR ke `main`.
 
 ## Struktur
 
 ```
-cmd/server/main.go        entrypoint HTTP server (port dari env PORT, default 8080)
-internal/store/           lapisan data SQLite
-  db.go                   migrasi (v1 init, v2 version/idempotency/activity, v3 sesi/RBAC/lockout, v4 jobs, v5 lokasi, v6 supplier/PO/transfer, v7 pelanggan/retur/total, v8 permission v2)
-  locations.go, business.go lokasi/transfer, supplier/PO, pelanggan/piutang/retur/LR
-  tenants.go             registry multi-tenant (DB per tenant)
-  queries.go              helper kueri bersama
-  password.go             bcrypt + verifikasi/upgrade hash lama
-  sessions.go             sesi persisten + CSRF token
-  login_guard.go          rate-limit + lockout login
-  rbac.go                 peran & permission granular
-  products.go, orders.go, users.go, reorder.go, restore.go
-internal/httpapi/         handler HTTP (auth, produk, order, user, role, restore, laporan)
-static/js/                frontend ES modules (api.js = HTTP client + CSRF)
+cmd/server/main.go        entrypoint (konfigurasi env APP_* via viper, default APP_PORT=8080)
+internal/
+  config/                 konfigurasi aplikasi (APP_*)
+  httpapi/                handler HTTP: auth, produk, order, user, role, tenant, laporan
+  store/                  SQLite per tenant + platform.db (registry tenant & kuota)
+  logging/                logging terstruktur
+  worker/                 background jobs persisten
 index.html                shell aplikasi
-data.json                 seed awal (impor sekali ke data.db)
-data.db                   database SQLite (runtime, tidak di-commit)
+static/js/                frontend ES modules (api.js = HTTP client + CSRF)
+static/css/, tokens.css   styling & design tokens
+data.json                 seed pertama kali (tidak dipakai setelah DB dibuat)
+data.db, platform.db      database runtime (tidak di-commit)
 ```
 
 ## API ringkas
@@ -111,19 +92,19 @@ data.db                   database SQLite (runtime, tidak di-commit)
 | GET | `/api/receivables`, POST `/api/receivables/{order_id}/settle` | `receivable.read` / `receivable.write` | piutang terbuka / pelunasan |
 | GET/POST | `/api/returns` | `customer.read` / `return.write` | daftar / buat retur-refund |
 | GET | `/api/reports/profit-loss?from=&to=` | `report.pl` | laporan laba-rugi |
-| GET/POST | `/api/tenants` | `tenant.manage` | daftar (paginasi `limit`/`offset`) / buat tenant (header `X-Tenant-Id`) |
-| PATCH/DELETE | `/api/tenants/{slug}` | `tenant.manage` | ubah plan/status/accent/kuota / hapus tenant (default ditolak) |
-| GET | `/api/workspace` | login | info tenant, kuota, limit, izin |
+| GET/POST | `/api/tenants` | `tenant.manage` | daftar tenant (metadata plan/status/limits) / buat tenant |
+| PATCH/DELETE | `/api/tenants/{slug}` | `tenant.manage` | ubah plan/status/accent / hapus tenant (`default` ditolak) |
+| GET | `/api/workspace` | login | slug, plan, status, `limits`, `usage` tenant saat ini |
 | GET | `/api/backup` | `backup.export` | unduh backup JSON |
 | POST | `/api/restore` | `backup.restore` | restore dari backup (confirm: true) |
-| GET/POST | `/api/jobs` | `report.read` | daftar job async / enqueue (`report.daily`, stock.low, `report.recap`) |
-| GET | /healthz / /readyz / /metrics | publik | liveness / kesiapan DB / metrik Prometheus |
+| GET/POST | `/api/jobs` | `report.read` | daftar job async / enqueue |
+| GET | `/healthz` / `/readyz` / `/metrics` | publik | liveness / kesiapan DB / metrik Prometheus |
 | GET/POST | `/api/users` | `user.read` / `user.write` | daftar / tambah |
-| DELETE | `/api/users/{username}` | `user.delete` | hapus + cabut sesi |
+| DELETE | `/api/users/{username}` | `user.delete` | hapus pengguna + cabut sesi |
 | GET/POST | `/api/roles`, PUT/DELETE `/api/roles/{name}` | `role.manage` | kelola peran & izin |
 | GET/DELETE | `/api/activity` | `activity.read` / `activity.purge` | audit trail / bersihkan |
 
-Semua endpoint mutasi (POST/PUT/PATCH/DELETE) selain `/api/login` wajib header `X-CSRF-Token`. Kesalahan umum: `401` belum login, `403` tanpa izin/CSRF, `404` tidak ditemukan, `409` konflik versi/idempotency, `429` terkunci login.
+Semua endpoint mutasi (POST/PUT/PATCH/DELETE) selain `/api/login` wajib header `X-CSRF-Token`. Semua rute juga tersedia di bawah `/api/v1` (mis. `/api/v1/api/products`); rute tanpa prefix tetap berfungsi. Kode error umum: `401` belum login, `403` tanpa izin/CSRF atau kuota/suspended (`code: quota_exceeded` / `tenant_suspended`), `404` tidak ditemukan, `409` konflik versi/idempotensi, `429` login terkunci.
 
 ## Docker
 
@@ -138,10 +119,9 @@ Image distroless multi-stage; data (SQLite) di volume `/app`. Healthcheck memaka
 
 ## Operasional
 
-- **Worker/jobs**: antrean persisten di tabel `jobs` diproses goroutine worker (poll per `APP_WORKER_POLL`); retry maks 3× lalu `failed`. Job yang tertinggal saat crash di-requeue otomatis saat worker start.
-- **API berversi**: semua rute juga tersedia di bawah `/api/v1/...` (mis. `/api/v1/api/products`); rute lama tanpa prefix tetap berfungsi.
-- **Health**: `/healthz` = proses hidup; `/readyz` = DB bisa diakses (untuk readiness probe).
-- **Metrics**: `/metrics` format Prometheus prefix `batikara_*` (total request, error 5xx, in-flight, per-route dengan label `{id}` ternormalisasi).
+- **Konfigurasi**: environment `APP_*` (viper) — `APP_PORT` (default `8080`), `APP_HOST`, `APP_BASE_DOMAIN`, `APP_DATA_DIR`, `APP_ROOT_DIR`, `APP_LOG_LEVEL`, `APP_WORKER_POLL`, `APP_WORKER_COUNT`, timeout baca/tulis/idle, `APP_SHUTDOWN_WAIT`, `APP_CONFIG` (file config opsional). Lihat `internal/config/config.go`.
+- **Health & metrics**: `/healthz` = proses hidup; `/readyz` = DB bisa diakses; `/metrics` format Prometheus prefix `batikara_*`.
+- **Worker/jobs**: antrean persisten di tabel `jobs`, diproses goroutine worker (poll per `APP_WORKER_POLL`, default 2s); retry maks 3× lalu `failed`; job tertinggal saat crash di-requeue otomatis saat worker start.
 
 ## Catatan keamanan
 
